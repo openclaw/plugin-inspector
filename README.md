@@ -600,7 +600,7 @@ syntax scanning, literal SDK imports, and direct references to declared entry
 APIs continue. Deep argument-flow references may be missing from a partial
 inventory. The allowance resets for each plugin.
 
-The public `pluginRoot.runCheck` and fixture-suite APIs accept
+The public `pluginRoot.runCheck`, `batch.run`, and fixture-suite APIs accept
 `sdkUsageInputKind: "source" | "artifact"`. The default is `"source"`, except
 npm package fixtures default to `"artifact"`; an explicit option takes precedence.
 Fixture inventories use the npm payload or a configured nested plugin package
