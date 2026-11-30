@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.
+
 - Honor the SDK artifact input option in batch checks so published runtime files are inspected consistently with individual plugin checks.
 
 - Forward inspection phase callbacks through batch checks without changing reports or waiting for observers.

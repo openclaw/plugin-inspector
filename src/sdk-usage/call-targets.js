@@ -230,7 +230,7 @@ export function createCallTargetResolver({ checker, program, localSource, source
   }
   function callReturns(callee, args, bindings) {
     return targets(callee, false, bindings).flatMap((fn) => {
-      const inner = new Map(bindings);
+      const inner = fn.parameters.length === 0 ? bindings : new Map(bindings);
       for (const [index, parameter] of fn.parameters.entries()) {
         const argument = args[index] ?? parameter.initializer;
         if (argument) inner.set(parameter, argument);
