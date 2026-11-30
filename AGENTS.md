@@ -15,3 +15,7 @@
   crabpot plugin-inspector smoke before calling the work done.
 - Prefer public OpenClaw plugin contracts over core internals. If target
   OpenClaw source parsing is needed, isolate it behind explicit helpers.
+
+## Shared Maintainer Skills
+
+Before Crabbox work, read [shared skill installation](.agents/skills/AGENTS.md).
