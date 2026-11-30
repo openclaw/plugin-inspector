@@ -124,6 +124,7 @@ async function inspectBatchPlugin(pluginRoot, options) {
       configPath: options.configPath,
       mockSdk: options.mockSdk,
       onInspectionProgress: options.onInspectionProgress,
+      sdkUsageInputKind: options.sdkUsageInputKind,
       openclawPath: options.openclawPath,
       targetOpenClaw: options.targetOpenClaw,
       outDir: options.outDir,

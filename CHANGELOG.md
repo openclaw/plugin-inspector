@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Honor the SDK artifact input option in batch checks so published runtime files are inspected consistently with individual plugin checks.
+
 - Forward inspection phase callbacks through batch checks without changing reports or waiting for observers.
 
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.

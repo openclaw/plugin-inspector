@@ -5,7 +5,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { batch } from "../src/index.js";
+import { batch, pluginRoot } from "../src/index.js";
 
 const execFileAsync = promisify(execFile);
 const cliPath = path.resolve("src/cli.js");
@@ -109,5 +109,55 @@ test("batch forwards phase observers without changing concurrent reports or fail
     () => new Promise(() => {}),
   ]) {
     assert.deepEqual((await batch.run({ ...options, onInspectionProgress })).report, baseline);
+  }
+});
+
+test("batch honors SDK artifact input and preserves unresolved runtime entrypoints", async (t) => {
+  const rootDir = await createCorpus(t);
+  for (const id of ["packed", "missing-runtime"]) {
+    const root = path.join(rootDir, id);
+    await createPlugin(rootDir, id, id);
+    await mkdir(path.join(root, "dist"));
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: id, version: "1.0.0", type: "module",
+      openclaw: { extensions: ["./src/index.ts"], runtimeExtensions: [id === "packed" ? "./dist/index.js" : "./dist/missing.js"] },
+    }));
+    await writeFile(path.join(root, "dist/index.js"), "export default function register(api) { api.registerTool({}); }");
+    if (id === "missing-runtime") {
+      await mkdir(path.join(root, "src"));
+      await writeFile(path.join(root, "src/index.ts"), "export default function register(api) { api.registerCommand({}); }");
+    }
+  }
+  const common = { openclawPath: false, capture: false, allowExecution: false };
+  const expected = {};
+  for (const id of ["packed", "missing-runtime"]) {
+    const result = await pluginRoot.runCheck({
+      ...common, pluginRoot: path.join(rootDir, id), sdkUsageInputKind: "artifact",
+      outDir: path.join(rootDir, "reports", "standalone", id),
+    });
+    expected[id] = JSON.parse(await readFile(result.paths.jsonPath, "utf8")).sdkUsage;
+  }
+  assert.equal(expected.packed.inputKind, "artifact");
+  assert.equal(expected.packed.status, "complete");
+  assert.equal(expected.packed.entries.find(({ key }) => key === "api-member:api.registerTool").evidence[0].path, "dist/index.js");
+  assert.equal(expected["missing-runtime"].status, "partial");
+  assert.ok(expected["missing-runtime"].unknowns.some(({ reason }) => reason.includes("./dist/missing.js")));
+  assert.ok(!expected["missing-runtime"].entries.some(({ key }) => key === "api-member:api.registerCommand"));
+  for (const concurrency of [1, 4]) {
+    const outDir = path.join(rootDir, "reports", `artifact-${concurrency}`);
+    await batch.run({ ...common, rootDir, outDir, concurrency, keepPluginReports: true, sdkUsageInputKind: "artifact" });
+    for (const id of ["packed", "missing-runtime"]) {
+      const report = JSON.parse(await readFile(path.join(outDir, "plugins", id, "plugin-inspector-report.json"), "utf8"));
+      assert.deepEqual(report.sdkUsage, expected[id]);
+    }
+  }
+  for (const sdkUsageInputKind of [undefined, "source"]) {
+    const outDir = path.join(rootDir, "reports", `source-${sdkUsageInputKind ?? "default"}`);
+    await batch.run({ ...common, rootDir, outDir, keepPluginReports: true, sdkUsageInputKind });
+    const report = JSON.parse(await readFile(path.join(outDir, "plugins", "packed", "plugin-inspector-report.json"), "utf8"));
+    assert.equal(report.sdkUsage.inputKind, "source");
+    assert.equal(report.sdkUsage.status, "partial");
+    assert.ok(report.sdkUsage.unknowns.some(({ reason }) => reason.includes("./src/index.ts")));
+    assert.ok(!report.sdkUsage.entries.some(({ key }) => key === "api-member:api.registerTool"));
   }
 });
