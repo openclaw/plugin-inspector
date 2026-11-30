@@ -751,6 +751,9 @@ await fixtureSuites.inspect({
 });
 ```
 
+`batch.run` also forwards this callback to each plugin check. Events from
+concurrent checks can interleave.
+
 Each event contains `phase` (`target`, `fixture`, or `sdk`), `event` (`start`,
 `end`, or `error`), and monotonic `elapsedMs`. Fixture and SDK events also contain
 `fixtureId`. SDK time is included in its enclosing fixture time. Events contain

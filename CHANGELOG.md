@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Forward inspection phase callbacks through batch checks without changing reports or waiting for observers.
+
 - Stage weekly and PR CodeQL workflow coverage for Actions and JavaScript/TypeScript, with manual scans and native caching, for the managed security-setup cutover.
 
 - Let inspection callers observe target, fixture, and SDK phase timings without changing reports or waiting for diagnostic callbacks.
