@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Index factory return expressions once per analysis while resolving each call with its own argument bindings.
+
 - Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.
 
 - Honor the SDK artifact input option in batch checks so published runtime files are inspected consistently with individual plugin checks.
