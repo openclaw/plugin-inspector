@@ -56,3 +56,60 @@ test("parameterless helpers preserve distinct enclosing argument bindings", () =
   const calls = fixture.source.statements.filter(ts.isExpressionStatement);
   assert.deepEqual(calls.map((call) => fixture.resolve(call.expression)), [[first], [second], [first]]);
 });
+
+test("factory return statements are indexed once while argument bindings stay distinct", () => {
+  const repetitions = 128;
+  const fixture = resolverFor(`
+    function first() {}
+    function second() {}
+    function factory(fn) {
+      function nested() { return second; }
+      ${"0;\n".repeat(256)}
+      if (true) { return fn; }
+    }
+    ${Array.from({ length: repetitions }, (_, index) => `factory(${index % 2 ? "second" : "first"})()`).join(";\n")};
+  `);
+  const [first, second, factory] = fixture.source.statements;
+  const statements = factory.body.statements;
+  const descriptor = Object.getOwnPropertyDescriptor(factory.body, "statements");
+  let bodyReads = 0;
+  Object.defineProperty(factory.body, "statements", {
+    configurable: true,
+    get() { bodyReads++; return statements; },
+  });
+  try {
+    const calls = fixture.source.statements.filter(ts.isExpressionStatement);
+    assert.equal(calls.length, repetitions);
+    assert.deepEqual(fixture.resolve(calls[0].expression), [first]);
+    const firstReadCount = bodyReads;
+    assert.ok(firstReadCount > 0);
+    for (const [index, call] of calls.entries()) {
+      assert.deepEqual(fixture.resolve(call.expression), [index % 2 ? second : first]);
+    }
+    assert.equal(bodyReads, firstReadCount, `factory body was revisited: ${bodyReads} reads after ${firstReadCount} initial reads`);
+  } finally {
+    Object.defineProperty(factory.body, "statements", descriptor);
+  }
+});
+
+test("cached return lists retain arrows, getters, bare returns and source order", () => {
+  const fixture = resolverFor(`
+    function first() {}
+    function second() {}
+    const arrow = (fn) => fn;
+    const empty = () => {};
+    function multiple(fn) { if (unknown) return fn; return second; }
+    function bare(fn) { if (unknown) return; return fn; }
+    const box = { get factory() { return arrow; } };
+    arrow(first)();
+    box.factory(second)();
+    multiple(first)();
+    bare(first)();
+    empty()();
+  `);
+  const [first, second] = fixture.source.statements;
+  const calls = fixture.source.statements.filter(ts.isExpressionStatement);
+  for (let repeat = 0; repeat < 2; repeat++) {
+    assert.deepEqual(calls.map((call) => fixture.resolve(call.expression)), [[first], [second], [first, second], [first], []]);
+  }
+});

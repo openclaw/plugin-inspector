@@ -8,6 +8,7 @@ export function createCallTargetResolver({ checker, program, localSource, source
   const expandingArrays = new Set();
   const selecting = new Map();
   const bindingCaches = new WeakMap();
+  const returnExpressions = new WeakMap();
   const emptyBindings = new Map();
   let cycleGeneration = 0;
   let unresolvedGeneration = 0;
@@ -239,14 +240,18 @@ export function createCallTargetResolver({ checker, program, localSource, source
     });
   }
   function returnedValues(fn, bindings) {
-    const results = [];
-    function returns(node) {
-      if (ts.isReturnStatement(node)) results.push(...values(node.expression, bindings));
-      else if (!ts.isFunctionLike(node)) ts.forEachChild(node, returns);
+    let expressions = returnExpressions.get(fn);
+    if (!expressions) {
+      expressions = [];
+      function returns(node) {
+        if (ts.isReturnStatement(node)) expressions.push(node.expression);
+        else if (!ts.isFunctionLike(node)) ts.forEachChild(node, returns);
+      }
+      if (ts.isBlock(fn.body)) returns(fn.body);
+      else expressions.push(fn.body);
+      returnExpressions.set(fn, expressions);
     }
-    if (ts.isBlock(fn.body)) returns(fn.body);
-    else results.push(...values(fn.body, bindings));
-    return results;
+    return expressions.flatMap((expression) => values(expression, bindings));
   }
   function targets(expression, construct, bindings = emptyBindings) {
     return [...new Set(values(expression, bindings).flatMap((value) => {
