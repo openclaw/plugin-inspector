@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Index factory return expressions once per analysis while resolving each call with its own argument bindings.
+
+- Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.
+
+- Honor the SDK artifact input option in batch checks so published runtime files are inspected consistently with individual plugin checks.
+
+- Forward inspection phase callbacks through batch checks without changing reports or waiting for observers.
+
+- Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
+
+- Stage weekly and PR CodeQL workflow coverage for Actions and JavaScript/TypeScript, with manual scans and native caching, for the managed security-setup cutover.
+
+- Let inspection callers observe target, fixture, and SDK phase timings without changing reports or waiting for diagnostic callbacks.
+
 - Update semver to 7.8.6 and tar to 7.5.23 while preserving the supported Node.js runtime and TypeScript compiler line.
 - `init --workflow <path>` now writes the workflow without also needing `--ci`, instead of exiting 0 with no workflow, and `init --help` lists the flag. Thanks @KrasimirKralev.
 
