@@ -16,6 +16,10 @@ export async function writePluginInspectorInit(options = {}) {
   const configPath = path.resolve(pluginRoot, options.configPath ?? defaultInitConfigPath);
   const workflowPath = options.ci === true ? path.resolve(pluginRoot, options.workflowPath ?? defaultInitWorkflowPath) : null;
   const packageManager = options.packageManager ?? (await detectPackageManager(pluginRoot));
+  if (workflowPath) {
+    // Only the workflow uses it; reject a bad name before the config is written, not after.
+    normalizePackageManager(packageManager);
+  }
   const dryRun = options.dryRun === true;
   const written = [];
 
