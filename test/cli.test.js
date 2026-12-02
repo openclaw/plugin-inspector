@@ -2,7 +2,8 @@ import { createWeatherPlugin } from "./helpers/weather-plugin.js";
 import { createTempDir } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -402,6 +403,48 @@ test("init command writes plugin config and CI workflow", async (t) => {
   assert.match(workflow, /node-version: 24\.22\.1(?:\n|$)/);
   assert.match(workflow, /actions\/upload-artifact@v7/);
   assert.match(workflow, /pnpm dlx @openclaw\/plugin-inspector ci --no-openclaw --runtime --mock-sdk --allow-execute/);
+});
+
+test("init command --workflow writes the workflow without --ci", async (t) => {
+  const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-init-workflow-");
+  const cliPath = path.resolve("src/cli.js");
+  const args = [cliPath, "init", "--plugin-root", rootDir, "--workflow", "ci/inspect.yml", "--force"];
+
+  const dryRun = await execFileAsync(process.execPath, [...args, "--dry-run"]);
+  assert.ok(dryRun.stdout.split(/\r?\n/).includes(`would write ${path.join("ci", "inspect.yml")}`));
+  assert.equal(existsSync(path.join(rootDir, "ci", "inspect.yml")), false);
+
+  const { stdout } = await execFileAsync(process.execPath, args);
+  const workflow = await readFile(path.join(rootDir, "ci", "inspect.yml"), "utf8");
+
+  assert.ok(stdout.split(/\r?\n/).includes(`wrote ${path.join("ci", "inspect.yml")}`));
+  assert.match(workflow, /@openclaw\/plugin-inspector ci --no-openclaw --runtime --mock-sdk --allow-execute/);
+  assert.equal(existsSync(path.join(rootDir, ".github", "workflows", "plugin-inspector.yml")), false);
+});
+
+test("init command --workflow rejects missing destinations before writing", async (t) => {
+  for (const flags of [["--workflow"], ["--workflow", "--force"], ["--workflow", ""]]) {
+    const rootDir = await createTempDir(t, "plugin-inspector-cli-init-missing-workflow-");
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.resolve("src/cli.js"), "init", "--plugin-root", rootDir, ...flags]),
+      (error) => error.code === 1 && /--workflow requires a path/.test(error.stderr),
+    );
+    assert.deepEqual(await readdir(rootDir), []);
+  }
+});
+
+test("init command --workflow protects an existing destination before writing config", async (t) => {
+  const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-init-existing-workflow-");
+  const workflow = path.join(rootDir, "ci", "inspect.yml");
+  await mkdir(path.dirname(workflow), { recursive: true });
+  await writeFile(workflow, "existing workflow\n");
+  await assert.rejects(
+    execFileAsync(process.execPath, [path.resolve("src/cli.js"), "init", "--plugin-root", rootDir,
+      "--config", "new-config.json", "--workflow", "ci/inspect.yml"]),
+    (error) => error.code === 1 && /already exists; pass --force/.test(error.stderr),
+  );
+  assert.equal(await readFile(workflow, "utf8"), "existing workflow\n");
+  assert.equal(existsSync(path.join(rootDir, "new-config.json")), false);
 });
 
 test("init command detects plugin package managers", async (t) => {
