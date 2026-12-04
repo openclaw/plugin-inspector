@@ -433,6 +433,20 @@ test("init command --workflow rejects missing destinations before writing", asyn
   }
 });
 
+test("init command rejects an unknown --package-manager before writing", async (t) => {
+  for (const flags of [["--ci"], ["--ci", "--dry-run"], ["--workflow", "ci/inspect.yml"], ["--ci", "--scripts"]]) {
+    const rootDir = await createTempDir(t, "plugin-inspector-cli-init-bad-pm-");
+    await writeFile(path.join(rootDir, "package.json"), "{}\n");
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.resolve("src/cli.js"), "init", "--plugin-root", rootDir,
+        "--package-manager", "pnmp", ...flags]),
+      (error) => error.code === 1 && /--package-manager must be npm, pnpm, yarn, or bun/.test(error.stderr),
+    );
+    assert.deepEqual(await readdir(rootDir), ["package.json"]);
+    assert.equal(await readFile(path.join(rootDir, "package.json"), "utf8"), "{}\n");
+  }
+});
+
 test("init command --workflow protects an existing destination before writing config", async (t) => {
   const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-init-existing-workflow-");
   const workflow = path.join(rootDir, "ci", "inspect.yml");
