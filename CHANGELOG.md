@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update tar to 8.1.2 to fix archive extraction and PAX parsing vulnerabilities while preserving the supported Node.js runtime.
+
 - Index factory return expressions once per analysis while resolving each call with its own argument bindings.
 
 - Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.

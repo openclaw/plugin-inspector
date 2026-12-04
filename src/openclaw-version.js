@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promise
 import os from "node:os";
 import path from "node:path";
 import semver from "semver";
-import { x as extractTar } from "tar";
+import { extractSync as extractTar } from "tar";
 import { readOpenClawTargetSurface } from "./openclaw-target.js";
 
 const defaultRegistryUrl = "https://registry.npmjs.org";
@@ -163,7 +163,7 @@ async function preparePackageArchive(resolvedTarget, options) {
     await writeFile(archivePath, archive);
     // Async tar rejection can leave filesystem writes running. Finish extraction
     // before finally removes its workspace, including when strict validation fails.
-    extractTar({ cwd: temporaryDir, file: archivePath, strict: true, sync: true });
+    extractTar({ cwd: temporaryDir, file: archivePath, strict: true });
     const packageDir = path.join(temporaryDir, "package");
     if (!(await isPreparedPackage(packageDir, resolvedTarget.version))) {
       throw new Error(`downloaded OpenClaw ${resolvedTarget.version} archive has unexpected package metadata`);
