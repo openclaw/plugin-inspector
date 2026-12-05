@@ -2,25 +2,31 @@
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-05
+
+**Highlights:** Observe inspection phase timings, generate requested CI workflows reliably, and fix archive extraction and PAX parsing security vulnerabilities.
+
+- Let inspection callers observe target, fixture, and SDK phase timings without changing reports or waiting for diagnostic callbacks.
+
 - Update tar to 8.1.2 to fix archive extraction and PAX parsing vulnerabilities while preserving the supported Node.js runtime.
-
-- Index factory return expressions once per analysis while resolving each call with its own argument bindings.
-
-- Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.
 
 - Honor the SDK artifact input option in batch checks so published runtime files are inspected consistently with individual plugin checks.
 
 - Forward inspection phase callbacks through batch checks without changing reports or waiting for observers.
 
+- `init --workflow <path>` now writes the workflow without also needing `--ci`, instead of exiting 0 with no workflow. Missing destinations fail before writing files, and `init --help` lists the flag. Thanks @KrasimirKralev.
+
+- `init --ci --package-manager <name>` now rejects an unknown name before writing any file, instead of leaving `plugin-inspector.config.json` behind so the corrected rerun fails with "already exists"; `--dry-run` rejects it too. Thanks @KrasimirKralev.
+
+- Index factory return expressions once per analysis while resolving each call with its own argument bindings.
+
+- Reuse unchanged SDK call bindings for parameterless helpers so repeated factory calls do not waste the analysis budget.
+
+- Update semver to 7.8.6 and tar to 7.5.23 while preserving the supported Node.js runtime and TypeScript compiler line.
+
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
 
 - Stage weekly and PR CodeQL workflow coverage for Actions and JavaScript/TypeScript, with manual scans and native caching, for the managed security-setup cutover.
-
-- Let inspection callers observe target, fixture, and SDK phase timings without changing reports or waiting for diagnostic callbacks.
-
-- Update semver to 7.8.6 and tar to 7.5.23 while preserving the supported Node.js runtime and TypeScript compiler line.
-- `init --workflow <path>` now writes the workflow without also needing `--ci`, instead of exiting 0 with no workflow. Missing destinations fail before writing files, and `init --help` lists the flag. Thanks @KrasimirKralev.
-- `init --ci --package-manager <name>` now rejects an unknown name before writing any file, instead of leaving `plugin-inspector.config.json` behind so the corrected rerun fails with "already exists"; `--dry-run` rejects it too. Thanks @KrasimirKralev.
 
 ## 0.4.6 - 2026-11-06
 
