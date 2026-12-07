@@ -16,6 +16,11 @@
 - Prefer public OpenClaw plugin contracts over core internals. If target
   OpenClaw source parsing is needed, isolate it behind explicit helpers.
 
+## Pull requests
+
+- **MUST:** Keep **Allow edits from maintainers** enabled for this PR so maintainers
+  can help update the branch when needed.
+
 ## Shared Maintainer Skills
 
 Before Crabbox work, read [shared skill installation](.agents/skills/AGENTS.md).
