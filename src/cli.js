@@ -64,7 +64,7 @@ async function runBatch(commandArgs) {
   const openclawPath = commandArgs.includes("--no-openclaw") ? false : readFlag(commandArgs, "--openclaw");
   const openclawVersion = readOpenClawVersion(commandArgs);
   const concurrency = commandArgs.includes("--concurrency")
-    ? Number(readFlag(commandArgs, "--concurrency") ?? NaN)
+    ? Number(readFlag(commandArgs, "--concurrency", "a finite number"))
     : 4;
   const json = commandArgs.includes("--json");
   const check = commandArgs.includes("--check");
@@ -158,11 +158,8 @@ async function runCheck(commandArgs, options = {}) {
 async function runInit(commandArgs) {
   const pluginRoot = readFlag(commandArgs, "--plugin-root") ?? readFlag(commandArgs, "--root");
   const configPath = readFlag(commandArgs, "--config") ?? undefined;
-  const workflowPath = readFlag(commandArgs, "--workflow") ?? undefined;
-  const workflowRequested = commandArgs.includes("--workflow");
-  if (workflowRequested && (!workflowPath || workflowPath.startsWith("--"))) {
-    throw new Error("--workflow requires a path");
-  }
+  const workflowPath = readFlag(commandArgs, "--workflow", "a path") ?? undefined;
+  const workflowRequested = workflowPath !== undefined;
   const packageManager = readFlag(commandArgs, "--package-manager") ?? undefined;
   const result = await writePluginInspectorInit({
     pluginRoot,

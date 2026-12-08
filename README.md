@@ -226,6 +226,10 @@ Common options:
 | `--junit [path]` | Write JUnit XML from `check` or `inspect`; `ci` enables this by default. |
 | `--no-sarif` / `--no-junit` | Disable default `ci` outputs. |
 
+An option shown with `<path>`, `<dir>` or another `<value>` needs that value: a
+missing or empty value, or another `--flag` in its place, fails before any file
+is written.
+
 For `batch`, `--concurrency <n>` must be a finite number (default `4`, rounded
 and clamped to `1`–`32` workers). Invalid or missing values fail before inspection
 or report writes. `--keep-plugin-reports` retains individual reports under
