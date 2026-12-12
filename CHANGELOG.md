@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Update Acorn to 8.19.2, eslint-scope to 9.1.3, and tar to 8.1.7; use patched Node 22.24.0/24.24.0 and pnpm 12.29.0 in verification workflows while preserving the supported Node.js runtime and TypeScript compiler line.
+- Update Acorn to 8.19.2, eslint-scope to 9.1.3, and tar to 8.1.7; refresh cache/artifact actions and use patched Node 22.24.0/24.24.0 and pnpm 12.29.0 in verification workflows while preserving the supported Node.js runtime and TypeScript compiler line.
 
 - Value flags such as `--out`, `--config` and `--package-manager` now fail with "<flag> requires a value" when the next argument is another flag or is missing, instead of taking the flag as their value (`check --out --no-openclaw` wrote reports into a `--no-openclaw` directory; `init --config --ci` wrote a config file named `--ci`). Thanks @KrasimirKralev.
 

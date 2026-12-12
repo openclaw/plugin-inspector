@@ -38,7 +38,7 @@ jobs:
         run: npm ci
 
       - name: Cache npm fixtures
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/publish-memory
           key: publish-memory-openclaw-2026.10.10-channels-2026.10.10
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload measurements
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: publish-memory
           path: publish-memory-*.json
