@@ -61,10 +61,10 @@ try {
 async function runBatch(commandArgs) {
   const inputDir = readFirstPositional(commandArgs, new Set(["--out", "--openclaw", "--openclaw-version", "--concurrency"]));
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
-  const openclawPath = commandArgs.includes("--no-openclaw") ? false : readFlag(commandArgs, "--openclaw");
+  const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
   const concurrency = commandArgs.includes("--concurrency")
-    ? Number(readFlag(commandArgs, "--concurrency") ?? NaN)
+    ? Number(readFlag(commandArgs, "--concurrency", "a finite number"))
     : 4;
   const json = commandArgs.includes("--json");
   const check = commandArgs.includes("--check");
@@ -96,7 +96,7 @@ async function runBatch(commandArgs) {
 
 async function runConfig(commandArgs) {
   const configPath = readFlag(commandArgs, "--config");
-  const pluginRoot = readFlag(commandArgs, "--plugin-root") ?? readFlag(commandArgs, "--root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const config = await loadPluginConfig({ configPath, pluginRoot });
 
   if (commandArgs.includes("--json")) {
@@ -108,9 +108,9 @@ async function runConfig(commandArgs) {
 
 function readInspectionCommandOptions(commandArgs, ciOutputOptions) {
   const configPath = readFlag(commandArgs, "--config");
-  const pluginRoot = readFlag(commandArgs, "--plugin-root") ?? readFlag(commandArgs, "--root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
-  const openclawPath = commandArgs.includes("--no-openclaw") ? false : readFlag(commandArgs, "--openclaw");
+  const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
   const json = commandArgs.includes("--json");
   const capture = readRuntimeFlag(commandArgs);
@@ -156,13 +156,10 @@ async function runCheck(commandArgs, options = {}) {
 }
 
 async function runInit(commandArgs) {
-  const pluginRoot = readFlag(commandArgs, "--plugin-root") ?? readFlag(commandArgs, "--root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const configPath = readFlag(commandArgs, "--config") ?? undefined;
-  const workflowPath = readFlag(commandArgs, "--workflow") ?? undefined;
-  const workflowRequested = commandArgs.includes("--workflow");
-  if (workflowRequested && (!workflowPath || workflowPath.startsWith("--"))) {
-    throw new Error("--workflow requires a path");
-  }
+  const workflowPath = readFlag(commandArgs, "--workflow", "a path") ?? undefined;
+  const workflowRequested = workflowPath !== undefined;
   const packageManager = readFlag(commandArgs, "--package-manager") ?? undefined;
   const result = await writePluginInspectorInit({
     pluginRoot,
@@ -189,7 +186,7 @@ async function runInit(commandArgs) {
 async function runReport(command, commandArgs) {
   const configPath = readFlag(commandArgs, "--config");
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
-  const openclawPath = commandArgs.includes("--no-openclaw") ? false : readFlag(commandArgs, "--openclaw");
+  const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
   const check = commandArgs.includes("--check") || command === "ci";
   const json = commandArgs.includes("--json");
@@ -320,6 +317,17 @@ async function runCapture(commandArgs) {
   } else {
     process.stdout.write(json);
   }
+}
+
+function readPluginRoot(commandArgs) {
+  const pluginRoot = readFlag(commandArgs, "--plugin-root");
+  const root = readFlag(commandArgs, "--root");
+  return pluginRoot ?? root;
+}
+
+function readOpenClawPath(commandArgs) {
+  const openclawPath = readFlag(commandArgs, "--openclaw");
+  return commandArgs.includes("--no-openclaw") ? false : openclawPath;
 }
 
 function readOpenClawVersion(commandArgs) {

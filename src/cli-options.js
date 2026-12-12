@@ -1,9 +1,16 @@
-export function readFlag(commandArgs, name) {
+export function readFlag(commandArgs, name, expected = "a value") {
   const index = commandArgs.indexOf(name);
   if (index === -1) {
     return null;
   }
-  return commandArgs[index + 1] ?? null;
+  // Validate repeats too, while preserving the first supplied value's precedence.
+  for (let flagIndex = index; flagIndex !== -1; flagIndex = commandArgs.indexOf(name, flagIndex + 1)) {
+    const value = commandArgs[flagIndex + 1];
+    if (!value || value.startsWith("--")) {
+      throw new Error(`${name} requires ${expected}`);
+    }
+  }
+  return commandArgs[index + 1];
 }
 
 export function readMockSdkFlag(commandArgs) {

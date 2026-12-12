@@ -433,6 +433,46 @@ test("init command --workflow rejects missing destinations before writing", asyn
   }
 });
 
+test("value flags reject a following flag or a missing value before writing", async (t) => {
+  const cases = [
+    ["cli.js", ["check", "--plugin-root", ".", "--out", "--no-openclaw"], /--out requires a value/],
+    ["cli.js", ["check", "--plugin-root", ".", "--no-openclaw", "--out"], /--out requires a value/],
+    ["cli.js", ["check", "--plugin-root", ".", "--no-openclaw", "--out", ""], /--out requires a value/],
+    ["cli.js", ["check", "--out", "reports", "--no-openclaw", "--out"], /--out requires a value/],
+    ["cli.js", ["init", "--config", "first.json", "--config", "--ci"], /--config requires a value/],
+    ["cli.js", ["inspect", "--plugin-root", ".", "--openclaw", "--json"], /--openclaw requires a value/],
+    ["cli.js", ["check", "--openclaw", "--no-openclaw"], /--openclaw requires a value/],
+    ["cli.js", ["ci", "--openclaw", "--no-openclaw"], /--openclaw requires a value/],
+    ["cli.js", ["report", "--openclaw", "--no-openclaw"], /--openclaw requires a value/],
+    ["cli.js", ["batch", ".", "--openclaw", "--no-openclaw"], /--openclaw requires a value/],
+    ["cli.js", ["check", "--plugin-root", ".", "--root", "--no-openclaw"], /--root requires a value/],
+    ["cli.js", ["config", "--plugin-root", ".", "--root"], /--root requires a value/],
+    ["cli.js", ["init", "--plugin-root", ".", "--root", "--ci"], /--root requires a value/],
+    ["cli.js", ["ci", "--plugin-root", ".", "--out", "--no-openclaw"], /--out requires a value/],
+    ["cli.js", ["report", "--config", "--json"], /--config requires a value/],
+    ["cli.js", ["config", "--config", "--json"], /--config requires a value/],
+    ["cli.js", ["batch", ".", "--out", "--check"], /--out requires a value/],
+    ["cli.js", ["init", "--plugin-root", ".", "--config", "--ci"], /--config requires a value/],
+    ["cli.js", ["init", "--plugin-root", ".", "--config", "--dry-run"], /--config requires a value/],
+    ["cli.js", ["init", "--plugin-root", ".", "--ci", "--package-manager", "--dry-run"], /--package-manager requires a value/],
+    ["cli.js", ["capture", "--output", "--allow-execute", "entry.js"], /--output requires a value/],
+    ["capture-cli.js", ["entry.js", "--output", "--mock-sdk"], /--output requires a value/],
+    ["synthetic-probes-cli.js", ["--entrypoint", "--mock-sdk"], /--entrypoint requires a value/],
+  ];
+  for (const [script, args, message] of cases) {
+    const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-value-flag-");
+    const filesBefore = await readdir(rootDir);
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.resolve("src", script), ...args], {
+        cwd: rootDir,
+        env: { ...process.env, PLUGIN_INSPECTOR_EXECUTE_ISOLATED: "1" },
+      }),
+      (error) => error.code === 1 && message.test(error.stderr),
+    );
+    assert.deepEqual(await readdir(rootDir), filesBefore);
+  }
+});
+
 test("init command rejects an unknown --package-manager before writing", async (t) => {
   for (const flags of [["--ci"], ["--ci", "--dry-run"], ["--workflow", "ci/inspect.yml"], ["--ci", "--scripts"]]) {
     const rootDir = await createTempDir(t, "plugin-inspector-cli-init-bad-pm-");

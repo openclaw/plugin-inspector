@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Value flags such as `--out`, `--config` and `--package-manager` now fail with "<flag> requires a value" when the next argument is another flag or is missing, instead of taking the flag as their value (`check --out --no-openclaw` wrote reports into a `--no-openclaw` directory; `init --config --ci` wrote a config file named `--ci`). Thanks @KrasimirKralev.
+
 ## 0.5.0 - 2026-12-05
 
 **Highlights:** Observe inspection phase timings, generate requested CI workflows reliably, and fix archive extraction and PAX parsing security vulnerabilities.
