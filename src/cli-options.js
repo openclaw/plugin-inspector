@@ -3,12 +3,14 @@ export function readFlag(commandArgs, name, expected = "a value") {
   if (index === -1) {
     return null;
   }
-  const value = commandArgs[index + 1];
-  // A following flag is never a value: `--out --no-openclaw` must not write reports into "./--no-openclaw".
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${name} requires ${expected}`);
+  // Validate repeats too, while preserving the first supplied value's precedence.
+  for (let flagIndex = index; flagIndex !== -1; flagIndex = commandArgs.indexOf(name, flagIndex + 1)) {
+    const value = commandArgs[flagIndex + 1];
+    if (!value || value.startsWith("--")) {
+      throw new Error(`${name} requires ${expected}`);
+    }
   }
-  return value;
+  return commandArgs[index + 1];
 }
 
 export function readMockSdkFlag(commandArgs) {
