@@ -1,10 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, open, readFile, readlink, realpath, rename, stat, unlink } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export async function readJsonFile(jsonPath) {
-  return JSON.parse(await readFile(jsonPath, "utf8"));
+  return parseJsonFileText(jsonPath, await readFile(jsonPath, "utf8"));
+}
+
+// JSON.parse errors only carry a position, so a malformed package.json,
+// openclaw.plugin.json or config file is impossible to locate from the CLI output.
+export function parseJsonFileText(jsonPath, text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    throw new SyntaxError(`${displayJsonPath(jsonPath)}: ${error.message}`, { cause: error });
+  }
+}
+
+function displayJsonPath(jsonPath) {
+  const relativePath = relative(process.cwd(), resolve(jsonPath));
+  return relativePath && !relativePath.startsWith("..") && !isAbsolute(relativePath) ? relativePath : jsonPath;
 }
 
 export async function readOptionalJsonFile(jsonPath) {

@@ -3,7 +3,20 @@ import assert from "node:assert/strict";
 import { mkdir, open, readFile, readdir, symlink, writeFile, chmod, lstat } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { writeJsonFileAtomic } from "../src/json-file.js";
+import { readJsonFile, writeJsonFileAtomic } from "../src/json-file.js";
+
+test("readJsonFile names the file in parse errors and keeps the SyntaxError", async (t) => {
+  const rootDir = await createTempDir(t, "plugin-inspector-json-file-");
+  const jsonPath = path.join(rootDir, "package.json");
+  await writeFile(jsonPath, '{"name":"fixture",}', "utf8");
+
+  await assert.rejects(readJsonFile(jsonPath), (error) => {
+    assert.ok(error instanceof SyntaxError);
+    assert.ok(error.cause instanceof SyntaxError);
+    assert.equal(error.message, `${jsonPath}: ${error.cause.message}`);
+    return true;
+  });
+});
 
 test("writeJsonFileAtomic writes formatted JSON with trailing newline", async (t) => {
   const rootDir = await createTempDir(t, "plugin-inspector-json-file-");
