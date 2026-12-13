@@ -16,6 +16,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /src/
+            /test/helpers/
+            /test/sdk-usage-runtime-entrypoints.test.js
+            /test/sdk-usage-host.test.js
+            /test/profile-failure-output.test.js
+            /package.json
+            /package-lock.json
+          sparse-checkout-cone-mode: false
 
       - name: Setup Node
         uses: actions/setup-node@v7
