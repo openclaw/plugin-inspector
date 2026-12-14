@@ -75,7 +75,7 @@ export async function readOpenClawTargetSurface(options = {}) {
     ]),
   );
   const hookTypesSource = existsSync(hookTypesPath) ? await readFile(hookTypesPath, "utf8") : "";
-  const hookNames = await parseCheckoutHookNames(hookTypesSource);
+  const hookNames = await parseCheckoutHookNames(hookTypesSource, hookTypesPath);
   const apiBuilderSource = existsSync(apiBuilderPath) ? await readFile(apiBuilderPath, "utf8") : "";
   const apiRegistrars = apiBuilderSource ? parseApiRegistrars(apiBuilderSource) : [];
   const currentManifestTypesSource = existsSync(currentManifestTypesPath)
@@ -621,29 +621,69 @@ function readObjectTypeBody(source, typeName) {
   return null;
 }
 
-async function parseCheckoutHookNames(source) {
+function hookMetadataProperties(ts, tree, name) {
+  if (tree.parseDiagnostics.length > 0) return null;
+  for (const statement of tree.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if (name === "MODEL_HOOK_METADATA" &&
+        !statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue;
+      let value = declaration.initializer;
+      if (value && ts.isAsExpression(value)) value = value.expression;
+      return value && ts.isObjectLiteralExpression(value) ? value.properties : null;
+    }
+  }
+  return null;
+}
+
+function importsModelMetadata(ts, tree, localName) {
+  return tree.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
+        statement.moduleSpecifier.text !== "./hook-model.types.js") return false;
+    const clause = statement.importClause;
+    const bindings = clause?.namedBindings;
+    return !clause?.isTypeOnly && bindings && ts.isNamedImports(bindings) &&
+      bindings.elements.some((entry) => !entry.isTypeOnly && entry.name.text === localName &&
+        (entry.propertyName ?? entry.name).text === "MODEL_HOOK_METADATA");
+  });
+}
+
+async function parseCheckoutHookNames(source, hookTypesPath) {
   const names = parseConstStringArray(source, "PLUGIN_HOOK_NAMES");
   if (names.length > 0) return names;
   const { default: ts } = await import("./typescript.cjs");
 
-  // Current hosts derive hook names from this exhaustive metadata registry.
   const tree = ts.createSourceFile("hook-types.ts", source, ts.ScriptTarget.Latest, true);
-  if (tree.parseDiagnostics.length > 0) return [];
-  for (const statement of tree.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== "PLUGIN_HOOK_METADATA" ||
-          !declaration.initializer || !ts.isObjectLiteralExpression(declaration.initializer)) continue;
-      const keys = [];
-      for (const property of declaration.initializer.properties) {
-        if (!ts.isPropertyAssignment(property) ||
-            !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) return [];
-        keys.push(property.name.text);
-      }
-      return unique(keys).sort();
+  const registry = hookMetadataProperties(ts, tree, "PLUGIN_HOOK_METADATA");
+  if (!registry) return [];
+
+  // The host spreads one sibling registry into its exhaustive hook map. Read
+  // that fixed source only for the matching import. Never return partial keys.
+  const properties = [];
+  let modelMetadata;
+  for (const property of registry) {
+    if (!ts.isSpreadAssignment(property)) {
+      properties.push(property);
+      continue;
     }
+    if (!ts.isIdentifier(property.expression) ||
+        !importsModelMetadata(ts, tree, property.expression.text)) return [];
+    if (modelMetadata) continue;
+    const modelPath = path.join(path.dirname(hookTypesPath), "hook-model.types.ts");
+    if (!existsSync(modelPath)) return [];
+    const modelTree = ts.createSourceFile(modelPath, await readText(modelPath), ts.ScriptTarget.Latest, true);
+    modelMetadata = hookMetadataProperties(ts, modelTree, "MODEL_HOOK_METADATA");
+    if (!modelMetadata?.length) return [];
   }
-  return [];
+
+  const keys = [];
+  for (const property of properties.concat(modelMetadata ?? [])) {
+    if (!ts.isPropertyAssignment(property) ||
+        !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) return [];
+    keys.push(property.name.text);
+  }
+  return unique(keys).sort();
 }
 
 function parseStringUnion(source, typeName) {
