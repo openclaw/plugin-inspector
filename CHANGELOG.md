@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize all OpenClaw hooks when a checkout keeps model hooks in a separate metadata file. Unresolved spreads still produce no hook list.
+
 - Keep large SDK usage scans within the existing heap limit by releasing plugin-specific module lookups after each inspection. Later plugins can now resolve files that were missing during an earlier scan.
 
 - Update Acorn to 8.19.2, eslint-scope to 9.1.3, and tar to 8.1.7; refresh cache/artifact actions and use patched Node 22.24.0/24.24.0 and pnpm 12.29.0 in verification workflows while preserving the supported Node.js runtime and TypeScript compiler line.

@@ -169,6 +169,55 @@ export const PLUGIN_HOOK_METADATA: Readonly<Record<PluginHookName, PluginHookMet
   }
 });
 
+test("OpenClaw target expands the model hook registry only for its explicit value import", async (t) => {
+  const rootDir = await createTempDir(t, "plugin-inspector-model-hooks-");
+  const pluginDir = path.join(rootDir, "openclaw/src/plugins");
+  await mkdir(path.join(pluginDir, "compat"), { recursive: true });
+  await writeFile(path.join(pluginDir, "compat/registry.ts"), "export const records = [];\n");
+  const modelPath = path.join(pluginDir, "hook-model.types.ts");
+  const source = `
+import { MODEL_HOOK_METADATA, type ModelRequestHooks } from "./hook-model.types.js";
+export const PLUGIN_HOOK_METADATA = {
+  gateway_start: {},
+  ...MODEL_HOOK_METADATA,
+};`;
+  const readHooks = async (input) => {
+    await writeFile(path.join(pluginDir, "hook-types.ts"), input);
+    const target = await readOpenClawTargetSurface({ rootDir, configuredPath: "./openclaw" });
+    return target.hookNames;
+  };
+
+  assert.deepEqual(await readHooks(source), []);
+  await writeFile(modelPath, `
+export const MODEL_HOOK_METADATA = {
+  before_model_request: { conversationAccess: true },
+  "llm_input": {},
+} as const;`);
+  assert.deepEqual(await readHooks(source), ["before_model_request", "gateway_start", "llm_input"]);
+  for (const invalid of [
+    source.replace("import {", "import type {").replace("type ModelRequestHooks", "ModelRequestHooks"),
+    source.replace("{ MODEL_HOOK_METADATA", "{ type MODEL_HOOK_METADATA"),
+    source.replace("hook-model.types.js", "other.js"),
+    source.replace("...MODEL_HOOK_METADATA", "...otherHooks"),
+    source.replace("import {", "// import {"),
+  ]) {
+    assert.deepEqual(await readHooks(invalid), [], invalid);
+  }
+
+  const aliased = source.replace("{ MODEL_HOOK_METADATA", "{ MODEL_HOOK_METADATA as model")
+    .replace("...MODEL_HOOK_METADATA", "...model");
+  assert.deepEqual(await readHooks(aliased), ["before_model_request", "gateway_start", "llm_input"]);
+
+  for (const unsupported of [
+    "const MODEL_HOOK_METADATA = { llm_input: {} };",
+    "export const MODEL_HOOK_METADATA = { llm_input: {}, ...otherHooks };",
+    "export const MODEL_HOOK_METADATA = { [dynamicName]: {} };",
+  ]) {
+    await writeFile(modelPath, unsupported);
+    assert.deepEqual(await readHooks(source), [], unsupported);
+  }
+});
+
 test("split compat registry records retain their statuses and report coverage", async (t) => {
   const rootDir = await createTempDir(t, "plugin-inspector-split-registry-");
   const registryDir = path.join(rootDir, "openclaw/src/plugins/compat");
