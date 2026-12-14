@@ -71,6 +71,22 @@ installWithHost({ bootstrap(api) { api.${method}({}); } });
   assert.ok(changed.fixtures.every((fixture) => fixture.sdkUsage.entries.every((entry) => entry.kind !== "api-member")), "a later batch must see the changed host contract");
 });
 
+test("a missing import in one program does not mask a later plugin input", async (t) => {
+  const root = await createTempDir(t, "sdk-resolve-");
+  const host = path.join(root, "host");
+  const cache = { sources: new Map() };
+  const shared = { path: path.join(root, "shared.ts"), text: "export const value = 1;" };
+  function inspect(name, extraFiles = []) {
+    const entry = { path: path.join(root, name), text: 'export { value } from "./shared";' };
+    const context = createUsageProgram([entry, ...extraFiles], host, cache);
+    return context.localSource("./shared", context.sources[0])?.text;
+  }
+
+  assert.equal(inspect("first.ts"), undefined);
+  await writeFile(shared.path, shared.text);
+  assert.equal(inspect("second.ts", [shared]), shared.text);
+});
+
 test("host declarations that require inferred exported types retain their original source", async (t) => {
   const directory = await createTempDir(t, "sdk-usage-inferred-host-");
   const targetRoot = path.join(directory, "host");

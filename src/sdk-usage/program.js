@@ -88,8 +88,9 @@ export function createUsageProgram(files, targetRoot, hostCache) {
   };
   const host = ts.createCompilerHost(options);
   host.jsDocParsingMode = jsDocParsingMode;
-  const resolutionCache = hostCache?.resolutionCache ?? ts.createModuleResolutionCache(process.cwd(), host.getCanonicalFileName, options);
-  if (hostCache) hostCache.resolutionCache = resolutionCache;
+  // Resolution entries include plugin paths and failed lookups. Keep them
+  // with this program so one plugin cannot retain the preceding corpus.
+  const resolutionCache = ts.createModuleResolutionCache(process.cwd(), host.getCanonicalFileName, options);
   const realpath = host.realpath?.bind(host);
   host.realpath = (name) => byPath.has(name) ? name : realpath?.(name) ?? name;
   const readSource = host.getSourceFile.bind(host);
