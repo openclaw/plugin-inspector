@@ -363,6 +363,9 @@ the corresponding `PLUGIN_INSPECTOR_PROFILE_*` variables. Values must be finite
 positive numbers (zero does not disable limits); invalid values fall through
 to the environment, then defaults. Durations/byte limits cannot exceed
 2,147,483,647; grace cannot exceed 30,000 ms.
+`batch.run` passes `signal`, `timeoutMs`, `killGraceMs`, `maxOutputBytes`, `env`,
+`apiOptions`, and `isolateCapture` to each plugin's capture; `plugin-inspector batch`
+captures in an owned child like `check`.
 
 Each profiled stdout/stderr stream retains at most 1 MiB by default while
 continuing to drain output. Owned-child capture retains at most 10 MiB per pipe and
