@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { parseJsonFileText, readJsonFile } from "./json-file.js";
 import { resolveJailedPluginPath } from "./path-utils.js";
 
 export const npmPackagePayloadDir = ".crabpot-package";
@@ -17,7 +18,7 @@ export async function loadInspectorConfig(configPath, options = {}) {
     throw new Error("--config is required");
   }
   const resolvedPath = path.resolve(options.cwd ?? process.cwd(), configPath);
-  const config = JSON.parse(await readFile(resolvedPath, "utf8"));
+  const config = await readJsonFile(resolvedPath);
   const rootDir = path.resolve(options.cwd ?? process.cwd(), options.rootDir ?? path.dirname(resolvedPath));
   const normalizedConfig = await normalizeInspectorConfig(config, { rootDir });
   validateInspectorConfig(normalizedConfig);
@@ -40,7 +41,7 @@ export async function loadPluginRootConfig(configPath = null, options = {}) {
   }
 
   const config = resolvedPath
-    ? JSON.parse(await readFile(resolvedPath, "utf8"))
+    ? await readJsonFile(resolvedPath)
     : (packageConfig.config ?? { version: 1 });
   const normalizedConfig = await normalizePluginRootConfig(config, { rootDir });
   validateInspectorConfig(normalizedConfig);
@@ -212,7 +213,7 @@ async function readJsonIfExists(filePath) {
     return null;
   }
   const contents = await readFile(filePath, "utf8");
-  return JSON.parse(contents.startsWith("\uFEFF") ? contents.slice(1) : contents);
+  return parseJsonFileText(filePath, contents.startsWith("\uFEFF") ? contents.slice(1) : contents);
 }
 
 export function packageId(packageName) {
