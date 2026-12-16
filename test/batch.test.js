@@ -161,3 +161,41 @@ test("batch honors SDK artifact input and preserves unresolved runtime entrypoin
     assert.ok(!report.sdkUsage.entries.some(({ key }) => key === "api-member:api.registerTool"));
   }
 });
+
+async function createCapturePlugin(rootDir, id, config) {
+  await createPlugin(rootDir, id, id);
+  const root = path.join(rootDir, id);
+  await writeFile(path.join(root, "package.json"), JSON.stringify({
+    name: id, version: "1.0.0", type: "module", main: "index.js", openclaw: { extensions: ["./index.js"] },
+  }));
+  if (config) await writeFile(path.join(root, "plugin-inspector.config.json"), JSON.stringify(config));
+  await writeFile(path.join(root, "index.js"), [
+    'import { appendFileSync } from "node:fs";',
+    'appendFileSync(new URL("./imported-by.log", import.meta.url), `${process.argv[1]}\\n`);',
+    'export default function register(api) { api.registerTool({ name: "probe_tool", inputSchema: { type: "object" }, run() { return {}; } }); }',
+  ].join("\n"));
+  return root;
+}
+
+test("batch CLI runs real-SDK runtime capture in the same owned child as check", { timeout: 30000 }, async (t) => {
+  const rootDir = await createCorpus(t);
+  const root = await createCapturePlugin(rootDir, "probe", { capture: { runtime: true, mockSdk: false } });
+  const env = { ...process.env, PLUGIN_INSPECTOR_EXECUTE_ISOLATED: "1" };
+  const logPath = path.join(root, "imported-by.log");
+  await execFileAsync(process.execPath, [cliPath, "check", "--no-openclaw"], { cwd: root, env });
+  const checkImporter = (await readFile(logPath, "utf8")).trim();
+  assert.notEqual(checkImporter, cliPath);
+  await writeFile(logPath, "");
+  await execFileAsync(process.execPath, [cliPath, "batch", rootDir, "--no-openclaw"], { env });
+  assert.equal((await readFile(logPath, "utf8")).trim(), checkImporter);
+});
+
+test("batch forwards capture cancellation and budgets to each plugin", { timeout: 30000 }, async (t) => {
+  const rootDir = await createCorpus(t);
+  await createCapturePlugin(rootDir, "probe");
+  const options = { rootDir, openclawPath: false, capture: true, allowExecution: true, mockSdk: true };
+  assert.equal((await batch.run(options)).report.plugins[0].status, "pass");
+  for (const limit of [{ signal: AbortSignal.abort() }, { timeoutMs: 1 }]) {
+    assert.equal((await batch.run({ ...options, ...limit })).report.plugins[0].status, "error", JSON.stringify(Object.keys(limit)));
+  }
+});

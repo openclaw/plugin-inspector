@@ -74,6 +74,7 @@ async function runBatch(commandArgs) {
     throw new Error("batch requires a folder of plugin roots");
   }
   const { report, paths } = await runBatchAnalysis({
+    isolateCapture: true,
     rootDir: inputDir,
     outDir,
     openclawPath,
