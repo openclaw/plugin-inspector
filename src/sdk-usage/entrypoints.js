@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isParentDirectoryRelative } from "../path-utils.js";
 import ts from "../typescript.cjs";
 
 /** Declared plugin entrypoints receive the host API, even when they have no SDK imports. */
@@ -29,7 +30,10 @@ export function pluginEntrypointSources({ root, files, sources, inputKind, repor
     if (typeof entry !== "string") { unresolved("Declared plugin entrypoint is not a string"); continue; }
     const resolved = path.resolve(root, entry);
     const relative = path.relative(root, resolved);
-    if (relative.startsWith("..") || path.isAbsolute(relative)) { unresolved("Declared plugin entrypoint is outside the inspected root"); continue; }
+    if (isParentDirectoryRelative(relative) || path.isAbsolute(relative)) {
+      unresolved("Declared plugin entrypoint is outside the inspected root");
+      continue;
+    }
     let candidates = [resolved];
     if (inputKind === "source") {
       const stem = relative.replace(/^(?:dist|build)[/\\]/, "").replace(/\.[cm]?jsx?$/, "");

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isWithinPluginRoot } from "../path-utils.js";
 import ts from "../typescript.cjs";
 
 // SDK inventory needs type information, including JavaScript JSDoc, but not
@@ -23,7 +24,7 @@ function publicTypePaths(targetRoot) {
     const types = typeCondition(value);
     if (!types) continue;
     const resolved = path.resolve(targetRoot, types);
-    if (path.relative(targetRoot, resolved).startsWith("..") || !ts.sys.fileExists(resolved)) continue;
+    if (!isWithinPluginRoot(targetRoot, resolved) || !ts.sys.fileExists(resolved)) continue;
     paths[`openclaw/${key.slice(2)}`] = [resolved];
   }
   return paths;

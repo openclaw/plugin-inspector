@@ -33,6 +33,19 @@ test("published runtime entrypoints establish API ownership when source entries 
   assert.equal(entry.evidence[0].path, "dist/index.js");
 });
 
+test("a two-dot filename inside the plugin still identifies its runtime entrypoint", async (t) => {
+  const usage = await reportFor(t, { runtimeExtensions: ["./..preview.js"] }, {
+    "..preview.js": "export default function register(api) { api.registerTool({}); }",
+  });
+  assert.equal(usage.status, "complete");
+  const tool = usage.entries.find(({ key }) => key === "api-member:api.registerTool");
+  assert.equal(tool?.evidence[0].path, "..preview.js");
+
+  const outside = await reportFor(t, { runtimeExtensions: ["../preview.js"] }, {});
+  assert.equal(outside.status, "partial");
+  assert.ok(outside.unknowns.some(({ reason }) => reason.includes("outside the inspected root")));
+});
+
 test("source inspection uses source entrypoints even when built peers are declared", async (t) => {
   const usage = await reportFor(t, { extensions: ["./src/index.ts"], runtimeExtensions: ["./dist/index.js"] }, {
     "src/index.ts": "export default function register(api) { api.registerService({}); }",
