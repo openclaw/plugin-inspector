@@ -2,11 +2,23 @@
 
 ## Unreleased
 
-- Require routine npm dependency resolutions to use versions published at least seven days earlier.
+## 0.5.1 - 2026-12-21
+
+**Highlights:** Security fixes isolate real-SDK capture in batch checks and keep mock SDK state in a temporary workspace. Missing flag values now stop the CLI before it writes files.
+
+- `batch` now runs real-SDK runtime capture enabled by plugin config in an owned child, as `check` does, instead of importing plugin code into the batch process, and batch checks forward the capture `signal`, `timeoutMs`, `killGraceMs`, `maxOutputBytes`, `env` and `apiOptions` options to each plugin. Thanks @KrasimirKralev.
 
 - Resolve the mock SDK state directory inside the disposable capture workspace so plugin registration cannot inspect an enrolled runtime.
 
+- Value flags such as `--out`, `--config` and `--package-manager` now fail with "<flag> requires a value" when the next argument is another flag or is missing, instead of taking the flag as their value (`check --out --no-openclaw` wrote reports into a `--no-openclaw` directory; `init --config --ci` wrote a config file named `--ci`). Thanks @KrasimirKralev.
+
+- Keep large SDK usage scans within the existing heap limit by releasing plugin-specific module lookups after each inspection. Later plugins can now resolve files that were missing during an earlier scan.
+
+- Recognize all OpenClaw hooks when a checkout keeps model hooks in a separate metadata file. Unresolved spreads still produce no hook list.
+
 - Remove temporary mock SDK files when a capture, synthetic CLI probe or import-loop sample times out or is cancelled.
+
+- Name the file in JSON syntax errors for `package.json`, `openclaw.plugin.json` and Inspector configs. Thanks @KrasimirKralev.
 
 - Keep local names such as `..preview.js` in SDK inventories, workspace lockfile discovery and relative result paths.
 
@@ -14,17 +26,9 @@
 
 - Generate CI workflows and examples with Node.js 24.24.0 and update tar to 8.1.12 for OpenClaw package extraction.
 
-- Recognize all OpenClaw hooks when a checkout keeps model hooks in a separate metadata file. Unresolved spreads still produce no hook list.
-
-- Keep large SDK usage scans within the existing heap limit by releasing plugin-specific module lookups after each inspection. Later plugins can now resolve files that were missing during an earlier scan.
-
 - Update Acorn to 8.19.2, eslint-scope to 9.1.3, and tar to 8.1.7; refresh cache/artifact actions and use patched Node 22.24.0/24.24.0 and pnpm 12.29.0 in verification workflows while preserving the supported Node.js runtime and TypeScript compiler line.
 
-- Value flags such as `--out`, `--config` and `--package-manager` now fail with "<flag> requires a value" when the next argument is another flag or is missing, instead of taking the flag as their value (`check --out --no-openclaw` wrote reports into a `--no-openclaw` directory; `init --config --ci` wrote a config file named `--ci`). Thanks @KrasimirKralev.
-
-- `batch` now runs real-SDK runtime capture enabled by plugin config in an owned child, as `check` does, instead of importing plugin code into the batch process, and batch checks forward the capture `signal`, `timeoutMs`, `killGraceMs`, `maxOutputBytes`, `env` and `apiOptions` options to each plugin. Thanks @KrasimirKralev.
-
-- Name the file in JSON syntax errors for `package.json`, `openclaw.plugin.json` and Inspector configs. Thanks @KrasimirKralev.
+- Require routine npm dependency resolutions to use versions published at least seven days earlier.
 
 ## 0.5.0 - 2026-12-05
 

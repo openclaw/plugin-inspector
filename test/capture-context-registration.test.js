@@ -1,12 +1,12 @@
 import { createTempDir } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { captureEntrypoint, runEntrypointSyntheticProbes } from "@openclaw/plugin-inspector/advanced";
 
 test("state-path SDK imports resolve inside the disposable capture workspace", async (t) => {
-  const root = await createTempDir(t, "inspector-state-path-registration-");
+  const root = await realpath(await createTempDir(t, "inspector-state-path-registration-"));
   const requestedStateDir = path.join(root, "operator-state");
   await writeFile(path.join(root, "index.mjs"), `
 import { lstatSync } from "node:fs";
