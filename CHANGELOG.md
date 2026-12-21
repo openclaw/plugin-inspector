@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve the mock SDK state directory inside the disposable capture workspace so plugin registration cannot inspect an enrolled runtime.
+
 - Remove temporary mock SDK files when a capture, synthetic CLI probe or import-loop sample times out or is cancelled.
 
 - Keep local names such as `..preview.js` in SDK inventories, workspace lockfile discovery and relative result paths.
