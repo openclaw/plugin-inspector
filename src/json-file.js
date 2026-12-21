@@ -9,9 +9,11 @@ export async function readJsonFile(jsonPath) {
   return parseJsonFileText(jsonPath, await readFile(jsonPath, "utf8"));
 }
 
+// Editors on Windows often save JSON with a UTF-8 BOM, and OpenClaw's JSON5 manifest
+// parser accepts it, so every reader drops exactly one; a second BOM stays a SyntaxError.
 export function parseJsonFileText(jsonPath, text) {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
   } catch (error) {
     const displayPath = error instanceof SyntaxError ? displayJsonPath(jsonPath) : null;
     if (displayPath === null) {

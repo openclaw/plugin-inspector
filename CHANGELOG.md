@@ -22,6 +22,8 @@
 
 - Name the file in JSON syntax errors for `package.json`, `openclaw.plugin.json` and Inspector configs. Thanks @KrasimirKralev.
 
+- Accept one leading UTF-8 byte order mark in every JSON file the Inspector reads, as plugin-root `config` already did: `init` and `--config` no longer fail with a JSON `Unexpected token` error on a BOM-prefixed `package.json`, `openclaw.plugin.json` or Inspector config. Thanks @KrasimirKralev.
+
 ## 0.5.0 - 2026-12-05
 
 **Highlights:** Observe inspection phase timings, generate requested CI workflows reliably, and fix archive extraction and PAX parsing security vulnerabilities.
