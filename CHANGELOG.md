@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Generate CI workflows and examples with Node.js 24.24.0 and update tar to 8.1.12 for OpenClaw package extraction.
+
 - Recognize all OpenClaw hooks when a checkout keeps model hooks in a separate metadata file. Unresolved spreads still produce no hook list.
 
 - Keep large SDK usage scans within the existing heap limit by releasing plugin-specific module lookups after each inspection. Later plugins can now resolve files that were missing during an earlier scan.
