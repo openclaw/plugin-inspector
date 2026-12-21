@@ -2,8 +2,9 @@ import { lineForOffset } from "./source-text.js";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { createCaptureApi } from "./capture-api.js";
+import { captureRunnerArgs, withMockSdkWorkspace } from "./capture-child.js";
 import { unique } from "./collections.js";
 import { captureApiOptionsForPlugin, findRegisterExport } from "./capture-config.js";
 import { fixtureCheckoutPath, fixtureSourceRoot, isPluginRootConfig } from "./config.js";
@@ -282,26 +283,31 @@ export async function captureEntrypointWithMockSdk(entrypoint, options = {}) {
 
 async function captureEntrypointInChild(entrypoint, options) {
   const label = options.mockSdk ? "Mock SDK" : "Real SDK";
-  const runnerPath = fileURLToPath(new URL("./mock-sdk-capture-runner.js", import.meta.url));
-  const payload = {
-    entrypoint,
-    mockSdk: options.mockSdk,
-    cwd: options.cwd ?? process.cwd(),
-    pluginRoot: options.pluginRoot,
-    apiOptions: options.apiOptions,
-    maxOutputBytes: options.maxOutputBytes,
-  };
-  const { result } = startOwnedProcess({
-    command: process.execPath,
-    args: ["--no-warnings", ...(options.mockSdk ? ["--preserve-symlinks"] : []), runnerPath, JSON.stringify(payload)],
-    cwd: options.cwd ?? process.cwd(),
-    env: { ...process.env, ...options.env },
-    timeoutMs: options.timeoutMs,
-    killGraceMs: options.killGraceMs,
-    maxOutputBytes: options.maxOutputBytes,
-    signal: options.signal,
-  }, "CAPTURE");
-  const outcome = await result;
+  const cwd = options.cwd ?? process.cwd();
+  const env = { ...process.env, ...options.env };
+  function run(sdk) {
+    return startOwnedProcess({
+      command: process.execPath,
+      args: captureRunnerArgs({
+        entrypoint, cwd, ...sdk,
+        mockSdk: options.mockSdk,
+        pluginRoot: options.pluginRoot,
+        apiOptions: options.apiOptions,
+        maxOutputBytes: options.maxOutputBytes,
+      }),
+      cwd, env,
+      timeoutMs: options.timeoutMs,
+      killGraceMs: options.killGraceMs,
+      maxOutputBytes: options.maxOutputBytes,
+      signal: options.signal,
+    }, "CAPTURE").result;
+  }
+  let outcome;
+  try {
+    outcome = options.mockSdk ? await withMockSdkWorkspace(cwd, env, run) : await run();
+  } catch (error) {
+    throw classifyChildCaptureError(error, options.mockSdk);
+  }
   if (outcome.exitCode !== 0 || outcome.outputTruncated) {
     const message = outcome.cancelled ? `${label} capture cancelled`
       : outcome.outputTruncated ? `${label} capture output exceeded its byte limit`

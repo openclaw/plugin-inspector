@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-import { rmSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeArtifacts } from "./artifacts.js";
@@ -41,22 +38,14 @@ async function run(options) {
   if (options.mockSdk === false) {
     return await captureLinkedEntrypoint(entrypoint, { ...options, pluginRoot });
   }
-  const workspace = await mkdtemp(path.join(os.tmpdir(), "plugin-inspector-mock-sdk-"));
-
-  cleanupTempDirOnExit(workspace);
-  const mockPackage = await createMockSdkPackage(workspace, { pluginRoot });
+  if (options.mockSdkSetupError) throw new Error(options.mockSdkSetupError);
+  const mockPackage = await createMockSdkPackage(options.mockSdkWorkspace, { pluginRoot });
   const stopLoader = await installMockSdkLoader(mockPackage);
   try {
     return await captureLinkedEntrypoint(entrypoint, { ...options, pluginRoot });
   } finally {
     stopLoader();
   }
-}
-
-function cleanupTempDirOnExit(dir) {
-  process.once("exit", () => {
-    rmSync(dir, { force: true, recursive: true });
-  });
 }
 
 async function captureLinkedEntrypoint(entrypoint, options) {

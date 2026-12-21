@@ -3,7 +3,7 @@ import { readFlag, readMockSdkFlag } from "./cli-options.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { captureRunnerArgs } from "./capture-child.js";
 import { readBoundedJsonArtifact, writeArtifacts } from "./artifacts.js";
 import { resolveProcessLimits, startOwnedProcess } from "./process-profile.js";
 
@@ -58,18 +58,12 @@ async function runInChild(entrypoint, options) {
   process.once("SIGINT", cancel);
   process.once("SIGTERM", cancel);
   try {
-    const runnerPath = fileURLToPath(new URL("./mock-sdk-capture-runner.js", import.meta.url));
     const { result } = startOwnedProcess({
       command: process.execPath,
-      args: [
-        "--no-warnings",
-        ...(options.mockSdk ? ["--preserve-symlinks"] : []),
-        runnerPath,
-        JSON.stringify({
-          ...options, ...limits, entrypoint, outputPath,
-          cwd: process.cwd(), syntheticProbes: true,
-        }),
-      ],
+      args: captureRunnerArgs({
+        ...options, ...limits, entrypoint, outputPath,
+        cwd: process.cwd(), syntheticProbes: true, mockSdkWorkspace: workspace,
+      }),
       ...limits,
       signal: controller.signal,
     }, "PROBE");
