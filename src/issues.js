@@ -26,6 +26,10 @@ export const knownIssueCodes = new Set([
   "package-build-artifact-entrypoint",
   "package-dependency-install-required",
   "package-entrypoint-missing",
+  "package-icon-missing",
+  "package-icon-excluded",
+  "package-icon-invalid",
+  "package-icon-oversized",
   "package-install-metadata-incomplete",
   "package-json-missing",
   "package-manifest-version-drift",
@@ -52,7 +56,9 @@ export const knownIssueCodes = new Set([
   "unrecognized-security-manifest",
 ]);
 
-const authorRemediationDocsUrl = (code) => `https://docs.openclaw.ai/clawhub/plugin-validation-fixes#${code}`;
+const authorRemediationDocsUrl = (code) => code.startsWith("package-icon-")
+  ? "https://docs.openclaw.ai/clawhub/publishing#plugin-icons"
+  : `https://docs.openclaw.ai/clawhub/plugin-validation-fixes#${code}`;
 
 const authorRemediation = (summary, ..._details) => ({ summary });
 
@@ -292,6 +298,42 @@ export const issueMetadataByCode = {
         "Check package.json openclaw.extensions and openclaw.runtimeExtensions.",
         "Ensure the referenced file exists in the published artifact, usually under dist/ after build.",
       ],
+    ),
+  },
+  "package-icon-missing": {
+    severity: "P3",
+    owner: "plugin",
+    decision: "plugin-upstream-fix",
+    title: "Plugin artwork is missing",
+    authorRemediation: authorRemediation(
+      "Add assets/icon.png at the package root (PNG up to 512 KiB; square 512×512 recommended) and include it in package.json files.",
+    ),
+  },
+  "package-icon-excluded": {
+    severity: "P3",
+    owner: "plugin",
+    decision: "plugin-upstream-fix",
+    title: "npm excludes assets/icon.png from the plugin package",
+    authorRemediation: authorRemediation(
+      "Include assets/icon.png in package.json files, check .npmignore and .gitignore, then verify with npm pack --dry-run --ignore-scripts.",
+    ),
+  },
+  "package-icon-invalid": {
+    severity: "P3",
+    owner: "plugin",
+    decision: "plugin-upstream-fix",
+    title: "Plugin artwork at assets/icon.png is not a valid PNG file",
+    authorRemediation: authorRemediation(
+      "Replace assets/icon.png with a regular PNG file (square 512×512 recommended), not a link or a renamed image.",
+    ),
+  },
+  "package-icon-oversized": {
+    severity: "P3",
+    owner: "plugin",
+    decision: "plugin-upstream-fix",
+    title: "Plugin artwork at assets/icon.png exceeds 512 KiB",
+    authorRemediation: authorRemediation(
+      "Resize or compress assets/icon.png to 512 KiB or less (square 512×512 recommended).",
     ),
   },
   "package-install-metadata-incomplete": {
@@ -674,6 +716,10 @@ function issueClassFor(code, options) {
       "package-openclaw-metadata-missing",
       "package-openclaw-unsupported-metadata",
       "package-plugin-api-compat-missing",
+      "package-icon-missing",
+      "package-icon-excluded",
+      "package-icon-invalid",
+      "package-icon-oversized",
       "package-install-metadata-incomplete",
       "reserved-sdk-import",
       "security-manifest-schema-unavailable",

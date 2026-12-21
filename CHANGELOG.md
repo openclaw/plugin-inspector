@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation.
+
 - Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
 
 ## 0.5.1 - 2026-12-21

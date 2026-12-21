@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { compatRecordForIssueCode } from "./contract-probes.js";
+import { issueMetadataByCode } from "./issues.js";
+import { packageIconIssue } from "./package-icon.js";
 import { readJsonFile } from "./json-file.js";
 import { resolveJailedPluginPath } from "./path-utils.js";
 import { satisfiesOpenClawCompatibilityRange } from "./openclaw-version.js";
@@ -30,6 +32,13 @@ export async function buildCompatibilityFixtureReport({ fixture, inspection, che
   const securityManifests = await readSecurityManifests({ checkoutPath, sourceRoot, rootDir });
   const packageSummaries = await readPackageSummaries({ checkoutPath, sourceRoot, rootDir });
   const packageJson = packageSummaries[0] ?? null;
+  if (packageJson?.openclaw) {
+    const packageDir = path.resolve(rootDir, path.dirname(packageJson.path));
+    const { files, filesMode, invalidFileSpecs } = packageJson.npmPack;
+    const allowedFiles = filesMode === "allowlist" ? files.filter((file) => !invalidFileSpecs.includes(file)) : undefined;
+    const issue = await packageIconIssue(packageDir, allowedFiles);
+    if (issue) packageJson.iconIssue = issue;
+  }
   const sdkImports = unique((inspection.sdkImports ?? []).map((sdkImport) => sdkImport.specifier));
 
   return {
@@ -286,6 +295,17 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
       ],
       seam: "package-metadata",
       action: "Ask the plugin to publish install.minHostVersion as a semver floor for the OpenClaw package surface it targets.",
+      decisionEvidence: packageSummary.path,
+    });
+  }
+
+  if (packageSummary.iconIssue) {
+    warn({
+      code: packageSummary.iconIssue,
+      message: issueMetadataByCode[packageSummary.iconIssue].title,
+      evidence: ["assets/icon.png"],
+      seam: "package-artifact",
+      action: "Include portable plugin artwork in the package.",
       decisionEvidence: packageSummary.path,
     });
   }
@@ -1145,7 +1165,7 @@ function summarizeNpmPack(packageJson, openclaw) {
   return {
     advertised: openclaw?.release?.publishToNpm === true || nonEmptyString(openclaw?.install?.npmSpec),
     private: packageJson.private === true,
-    filesMode: files.length > 0 ? "allowlist" : "implicit",
+    filesMode: Array.isArray(packageJson.files) ? "allowlist" : "implicit",
     files,
     invalidFileSpecs: files.filter((item) => invalidPackageFileSpec(item)),
   };

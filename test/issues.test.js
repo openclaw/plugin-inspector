@@ -17,6 +17,10 @@ const authorFacingKnownIssueCodes = new Set([
   "manifest-unknown-contracts",
   "manifest-unknown-fields",
   "package-entrypoint-missing",
+  "package-icon-missing",
+  "package-icon-excluded",
+  "package-icon-invalid",
+  "package-icon-oversized",
   "package-install-metadata-incomplete",
   "package-json-missing",
   "package-manifest-version-drift",
@@ -197,7 +201,9 @@ test("known author-facing issue codes include author remediation guidance", () =
     );
     assert.equal(
       issue.authorRemediation.docsUrl,
-      `https://docs.openclaw.ai/clawhub/plugin-validation-fixes#${issue.code}`,
+      issue.code.startsWith("package-icon-")
+        ? "https://docs.openclaw.ai/clawhub/publishing#plugin-icons"
+        : `https://docs.openclaw.ai/clawhub/plugin-validation-fixes#${issue.code}`,
       `${issue.code} docs URL`,
     );
     assert.equal(Object.hasOwn(issue.authorRemediation, "steps"), false, `${issue.code} should not expose steps`);
