@@ -1,5 +1,5 @@
 plugin_inspector:
-  image: node:24.22.1-trixie@sha256:e8bc2eedd0e82fb45a4d9a68aff03d1fbe478fc5794a67d7dc06b72a2caaa2ec
+  image: node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5
   script:
     - npm ci
     - npx @openclaw/plugin-inspector ci --no-openclaw --runtime --mock-sdk --allow-execute

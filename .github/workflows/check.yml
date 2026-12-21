@@ -60,7 +60,7 @@ jobs:
           node-version: 22.24.0
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Check
         run: npm run check
