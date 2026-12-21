@@ -103,6 +103,22 @@ test("an archive integrity mismatch leaves no prepared target", async (t) => {
   assert.equal(fs.existsSync(fixture.cacheDir), false);
 });
 
+test("a failed cancellation preserves the download limit error and releases the reader", async () => {
+  const cause = new Error("cancel failed");
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array(65)); },
+    cancel() { throw cause; },
+  });
+  await assert.rejects(
+    resolveOpenClawTargetVersion(affectedBeta, {
+      fetch: async () => new Response(body),
+      maxMetadataBytes: 64,
+    }),
+    { failureClass: "target-download-too-large", cause },
+  );
+  assert.equal(body.locked, false);
+});
+
 for (const kind of ["metadata", "archive"]) {
   for (const behavior of ["stalled-headers", "stalled-body", "oversized-declared", "oversized-chunked", "http-error"]) {
     test(`OpenClaw ${kind} ${behavior} releases the response without preparing a cache entry`, { timeout: 3_000 }, async (t) => {

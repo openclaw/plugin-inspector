@@ -17,15 +17,15 @@ export async function captureApiOptionsForPlugin(apiOptions = {}, options = {}) 
 }
 
 async function readSamplePluginConfig(pluginRoot, signal) {
-  const manifestPath = await findNearestManifestPath(pluginRoot, signal);
-  if (!manifestPath) {
+  const text = await readNearestManifest(pluginRoot, signal);
+  signal?.throwIfAborted();
+  if (!text) {
     return undefined;
   }
   let manifest;
   try {
-    manifest = JSON.parse(await readFile(manifestPath, { encoding: "utf8", signal }));
+    manifest = JSON.parse(text);
   } catch {
-    signal?.throwIfAborted();
     return undefined;
   }
 
@@ -33,13 +33,12 @@ async function readSamplePluginConfig(pluginRoot, signal) {
   return isPlainObject(sample) && Object.keys(sample).length > 0 ? sample : undefined;
 }
 
-async function findNearestManifestPath(pluginRoot, signal) {
+async function readNearestManifest(pluginRoot, signal) {
   let current = path.resolve(pluginRoot);
   while (true) {
     const manifestPath = path.join(current, "openclaw.plugin.json");
     try {
-      await readFile(manifestPath, { encoding: "utf8", signal });
-      return manifestPath;
+      return await readFile(manifestPath, { encoding: "utf8", signal });
     } catch {
       signal?.throwIfAborted();
     }

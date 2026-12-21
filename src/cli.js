@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFlag, readMockSdkFlag, findCaptureEntrypoint } from "./cli-options.js";
+import { findCaptureEntrypoint, readFirstPositional, readFlag, readMockSdkFlag } from "./cli-options.js";
 import path from "node:path";
 import {
   loadPluginConfig,
@@ -42,7 +42,7 @@ try {
     if (command === "inspect" && !commandArgs.includes("--config")) {
       await runCheck(commandArgs, { check: commandArgs.includes("--check") });
     } else {
-      await runReport(command, commandArgs);
+      await runReport(commandArgs);
     }
   } else if (command === "ci") {
     await runCi(commandArgs);
@@ -59,7 +59,7 @@ try {
 }
 
 async function runBatch(commandArgs) {
-  const inputDir = readFirstPositional(commandArgs, new Set(["--out", "--openclaw", "--openclaw-version", "--concurrency"]));
+  const inputDir = readFirstPositional(commandArgs, ["--out", "--openclaw", "--openclaw-version", "--concurrency"]);
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
   const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
@@ -108,37 +108,27 @@ async function runConfig(commandArgs) {
 }
 
 function readInspectionCommandOptions(commandArgs, ciOutputOptions) {
-  const configPath = readFlag(commandArgs, "--config");
-  const pluginRoot = readPluginRoot(commandArgs);
-  const outDir = readFlag(commandArgs, "--out") ?? "reports";
-  const openclawPath = readOpenClawPath(commandArgs);
-  const openclawVersion = readOpenClawVersion(commandArgs);
-  const json = commandArgs.includes("--json");
-  const capture = readRuntimeFlag(commandArgs);
-  const mockSdk = readMockSdkFlag(commandArgs);
-  const allowExecution = readAllowExecutionFlag(commandArgs);
-  const ciOutputs = readCiOutputFlags(commandArgs, ciOutputOptions);
-  const authorFacing = readAuthorFacingFlag(commandArgs);
   return {
-    json,
-    ciOutputs,
+    json: commandArgs.includes("--json"),
     inspectionOptions: {
-      allowExecution,
-      authorFacing,
-      capture,
-      configPath,
-      mockSdk,
-      openclawPath,
-      openclawVersion,
-      outDir,
-      pluginRoot,
+      configPath: readFlag(commandArgs, "--config"),
+      pluginRoot: readPluginRoot(commandArgs),
+      outDir: readFlag(commandArgs, "--out") ?? "reports",
+      openclawPath: readOpenClawPath(commandArgs),
+      openclawVersion: readOpenClawVersion(commandArgs),
+      capture: readRuntimeFlag(commandArgs),
+      mockSdk: readMockSdkFlag(commandArgs),
+      allowExecution: commandArgs.includes("--allow-execute"),
+      isolateCapture: true,
+      authorFacing: readAuthorFacingFlag(commandArgs),
     },
+    ciOutputs: readCiOutputFlags(commandArgs, ciOutputOptions),
   };
 }
 
 async function runCheck(commandArgs, options = {}) {
   const { json, ciOutputs, inspectionOptions } = readInspectionCommandOptions(commandArgs);
-  const { report, paths } = await runPluginCheck({ isolateCapture: true, ...inspectionOptions });
+  const { report, paths } = await runPluginCheck(inspectionOptions);
   await writeCiOutputArtifacts(report, {
     ...ciOutputs,
     cwd: path.dirname(paths.jsonPath),
@@ -184,12 +174,12 @@ async function runInit(commandArgs) {
   console.log(`package manager: ${result.packageManager}`);
 }
 
-async function runReport(command, commandArgs) {
+async function runReport(commandArgs) {
   const configPath = readFlag(commandArgs, "--config");
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
   const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
-  const check = commandArgs.includes("--check") || command === "ci";
+  const check = commandArgs.includes("--check");
   const json = commandArgs.includes("--json");
   const ciOutputs = readCiOutputFlags(commandArgs);
   const authorFacing = readAuthorFacingFlag(commandArgs);
@@ -252,21 +242,10 @@ async function runCi(commandArgs) {
   }
 }
 
-async function runCiCompatibilityReport({
-  allowExecution,
-  authorFacing,
-  capture,
-  configPath,
-  mockSdk,
-  openclawPath,
-  openclawVersion,
-  outDir,
-  pluginRoot,
-}) {
-  let rootConfigPath;
-  let checkRoot = pluginRoot;
-  if (configPath) {
-    const config = await loadInspectorConfig(configPath, { cwd: pluginRoot });
+async function runCiCompatibilityReport(options) {
+  const { authorFacing, openclawPath, openclawVersion, outDir } = options;
+  if (options.configPath) {
+    const config = await loadInspectorConfig(options.configPath, { cwd: options.pluginRoot });
     if (!isPluginRootConfig(config)) {
       const report = await inspectCompatibilityFixtureSet(config, { authorFacing, openclawPath, openclawVersion });
       await writeCompatibilityReport(report, { cwd: config.rootDir, outDir });
@@ -275,27 +254,11 @@ async function runCiCompatibilityReport({
         reportDir: path.resolve(config.rootDir, outDir),
       };
     }
-    // A plugin-root config (what `init` writes) needs the plugin check, or --runtime is silently dropped.
-    rootConfigPath = config.configPath;
-    checkRoot = config.rootDir;
+    options = { ...options, configPath: config.configPath, pluginRoot: config.rootDir };
   }
 
-  const { report } = await runPluginCheck({
-    isolateCapture: true,
-    allowExecution,
-    authorFacing,
-    capture,
-    configPath: rootConfigPath,
-    mockSdk,
-    openclawPath,
-    openclawVersion,
-    outDir,
-    pluginRoot: checkRoot,
-  });
-  return {
-    report,
-    reportDir: path.resolve(checkRoot ?? process.cwd(), outDir),
-  };
+  const { report } = await runPluginCheck(options);
+  return { report, reportDir: path.resolve(options.pluginRoot ?? process.cwd(), outDir) };
 }
 
 async function runCapture(commandArgs) {
@@ -303,7 +266,7 @@ async function runCapture(commandArgs) {
   const outputPath = readFlag(commandArgs, "--output");
   const pluginRoot = readFlag(commandArgs, "--plugin-root");
   const mockSdk = readMockSdkFlag(commandArgs) ?? true;
-  const allowExecution = readAllowExecutionFlag(commandArgs);
+  const allowExecution = commandArgs.includes("--allow-execute");
   if (!entrypoint) {
     throw new Error("capture requires an entrypoint path");
   }
@@ -374,10 +337,6 @@ function readRuntimeFlag(commandArgs) {
   return undefined;
 }
 
-function readAllowExecutionFlag(commandArgs) {
-  return commandArgs.includes("--allow-execute");
-}
-
 function readAuthorFacingFlag(commandArgs) {
   if (commandArgs.includes("--include-inspector-gaps")) {
     throw new Error(
@@ -413,15 +372,6 @@ function renderBatchTextSummary(report, paths) {
     lines.push("", `Top finding: ${topFinding.code} (${topFinding.plugins} plugin(s))`);
   }
   return lines.join("\n");
-}
-
-function readFirstPositional(args, valueFlags = new Set()) {
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (!arg.startsWith("-")) return arg;
-    if (valueFlags.has(arg)) index += 1;
-  }
-  return undefined;
 }
 
 function initCommandSummary(result) {

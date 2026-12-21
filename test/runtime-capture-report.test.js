@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
+import { captureApiOptionsForPlugin } from "../src/capture-config.js";
 import {
   buildRuntimeCaptureReport,
   captureEntrypoint,
@@ -231,6 +232,18 @@ test("runtime capture supports TypeScript entrypoints, SDK subpaths, external mo
   assert.equal(captureReport.summary.hookCount, 1);
   assert.match(captureReport.results[0].processOutput.stdout, /plugin startup noise/);
   assert.match(captureReport.results[0].processOutput.stdout, /late plugin noise/);
+});
+
+test("capture uses the nearest readable manifest without falling back on malformed JSON", async (t) => {
+  const root = await createTempDir(t, "plugin-inspector-nearest-");
+  const pluginRoot = path.join(root, "nested");
+  await mkdir(pluginRoot);
+  const schema = { configSchema: { type: "object", default: { source: "parent" } } };
+  await writeFile(path.join(root, "openclaw.plugin.json"), JSON.stringify(schema));
+  assert.deepEqual(await captureApiOptionsForPlugin({}, { pluginRoot }), { pluginConfig: { source: "parent" } });
+  await writeFile(path.join(pluginRoot, "openclaw.plugin.json"), "{");
+  assert.deepEqual(await captureApiOptionsForPlugin({}, { pluginRoot }), {});
+  await assert.rejects(captureApiOptionsForPlugin({}, { pluginRoot, signal: AbortSignal.abort() }), { name: "AbortError" });
 });
 
 test("runtime capture synthesizes manifest config before plugin registration", async (t) => {

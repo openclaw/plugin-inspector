@@ -1,4 +1,5 @@
 import { renderPaddedMarkdownTable as markdownTable, writeDefaultReportArtifacts } from "./artifacts.js";
+import { summarizeChecks } from "./stats.js";
 
 export const defaultCiPolicyReportOptions = {
   generatedAt: "deterministic",
@@ -17,9 +18,10 @@ export function buildCiPolicyReport(options = {}) {
     ...executionChecks(options.executionResults, policy, { strict: options.strict }),
   ].sort((left, right) => actionRank(left.action) - actionRank(right.action) || left.id.localeCompare(right.id));
 
+  const summary = summarizeChecks(checks);
   return {
     generatedAt: options.generatedAt ?? defaultCiPolicyReportOptions.generatedAt,
-    status: checks.some((check) => check.action === "fail") ? "fail" : "pass",
+    status: summary.failCount ? "fail" : "pass",
     strict: Boolean(options.strict),
     policy: {
       allowedBlocked: policy.allowedBlocked.length,
@@ -27,12 +29,7 @@ export function buildCiPolicyReport(options = {}) {
       fixtureSets: Object.keys(policy.fixtureSets).sort(),
       thresholds: policy.thresholds,
     },
-    summary: {
-      checkCount: checks.length,
-      failCount: checks.filter((check) => check.action === "fail").length,
-      warnCount: checks.filter((check) => check.action === "warn").length,
-      passCount: checks.filter((check) => check.action === "pass").length,
-    },
+    summary,
     checks,
   };
 }

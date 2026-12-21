@@ -2,6 +2,7 @@ import path from "node:path";
 import { renderPaddedMarkdownTable as markdownTable, writeJsonMarkdownArtifacts } from "./artifacts.js";
 import { readJsonFile, readOptionalJsonFile } from "./json-file.js";
 import { resolveRequiredFromRoot } from "./path-utils.js";
+import { summarizeChecks } from "./stats.js";
 
 export const defaultProfileDiffOptions = {
   baselinePath: "baselines/runtime/main.json",
@@ -34,19 +35,15 @@ export async function buildProfileDiff(options = {}) {
     });
   }
 
+  const summary = summarizeChecks(checks);
   return {
     generatedAt: options.generatedAt ?? defaultProfileDiffOptions.generatedAt,
-    status: checks.some((check) => check.action === "fail") ? "fail" : "pass",
+    status: summary.failCount ? "fail" : "pass",
     strict: Boolean(options.strict),
     baseline: baseline ? profileSummary(baseline) : null,
     current: profileSummary(current),
     thresholds: policy.thresholds,
-    summary: {
-      checkCount: checks.length,
-      failCount: checks.filter((check) => check.action === "fail").length,
-      warnCount: checks.filter((check) => check.action === "warn").length,
-      passCount: checks.filter((check) => check.action === "pass").length,
-    },
+    summary,
     checks,
   };
 }

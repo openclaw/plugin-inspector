@@ -6,7 +6,6 @@ export function createUsageReport({ root, inputKind = "source", compatDeprecatio
   const entries = new Map();
   const unknowns = new Map();
   const coverage = { filesDiscovered: 0, filesAnalyzed: 0, filesExcluded: 0 };
-  let failed = false;
 
   function site(node, source = node.getSourceFile()) {
     const start = node.getStart(source);
@@ -17,7 +16,6 @@ export function createUsageReport({ root, inputKind = "source", compatDeprecatio
     const first = source.text.charCodeAt(excerptStart);
     if (first >= 0xdc00 && first <= 0xdfff) excerptStart++;
     let excerptEnd = Math.min(end, excerptStart + 500);
-    // Keep excerpts valid Unicode when the bound lands inside a surrogate pair.
     const last = source.text.charCodeAt(excerptEnd - 1);
     if (last >= 0xd800 && last <= 0xdbff) excerptEnd--;
     const snippet = source.text.slice(excerptStart, excerptEnd).trim();
@@ -49,7 +47,7 @@ export function createUsageReport({ root, inputKind = "source", compatDeprecatio
   function finish() {
     return {
       schemaVersion: 1, analysisVersion: "1", inputKind,
-      status: failed ? "failed" : unknowns.size ? "partial" : "complete",
+      status: unknowns.size ? "partial" : "complete",
       coverage,
       entries: [...entries.values()].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0).map((entry) => ({
         key: entry.key, kind: entry.kind, identity: entry.identity,
@@ -61,5 +59,5 @@ export function createUsageReport({ root, inputKind = "source", compatDeprecatio
       unknowns: [...unknowns.values()].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line || a.reason.localeCompare(b.reason)),
     };
   }
-  return { add, unknown, coverage, inputKind, finish, fail: () => { failed = true; } };
+  return { add, unknown, coverage, inputKind, finish };
 }

@@ -334,7 +334,7 @@ function summarizeDeclarationFile(fileName, text, { environment, resolveModule }
 // before a keyword that can only start a new declaration; if any piece fails to
 // parse, the whole file is parsed instead, so statement boundaries always match
 // TypeScript's own.
-export function parseTopLevelStatements(fileName, text) {
+function parseTopLevelStatements(fileName, text) {
   const pieces = splitTopLevelStatements(text);
   const parse = (pieceText) => ts.createSourceFile(fileName, pieceText, LANGUAGE_OPTIONS, false);
   if (pieces) {

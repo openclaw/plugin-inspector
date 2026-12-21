@@ -3,11 +3,10 @@ import { createCaptureApi } from "./capture-api.js";
 import { loadInspectorConfig, loadPluginRootConfig } from "./config.js";
 import { renderCompatibilityIssuesReport, renderCompatibilityMarkdownReport } from "./compatibility-report.js";
 import { writePluginInspectorInit } from "./init.js";
-import { captureEntrypoint } from "./inspector.js";
 import { renderTextSummary, writeCompatibilityReport } from "./report.js";
 import { writeCiOutputArtifacts } from "./ci-outputs.js";
 import { buildRuntimeCaptureReport, writeRuntimeCaptureReport } from "./runtime-capture-report.js";
-import { inspectCompatibilityFixtureSet, inspectFixtureSet } from "./inspector.js";
+import { captureEntrypoint, inspectCompatibilityFixtureSet, inspectFixtureSet } from "./inspector.js";
 import {
   buildColdImportReadiness,
   renderColdImportReadinessMarkdown,
@@ -83,14 +82,6 @@ export async function writeFixtureSetReports(report, options = {}) {
   });
 }
 
-export function renderFixtureSetMarkdownReport(report, options = {}) {
-  return renderCompatibilityMarkdownReport(report, options);
-}
-
-export function renderFixtureSetIssuesReport(report, options = {}) {
-  return renderCompatibilityIssuesReport(report, options);
-}
-
 export async function runFixtureSetReport(options = {}) {
   const report = await inspectCompatibilityFixtureSetConfig(options);
   const paths = options.write === false ? null : await writeFixtureSetReports(report, options);
@@ -107,48 +98,21 @@ export async function buildFixtureSetColdImportReadiness(options = {}) {
   });
 }
 
-export function renderFixtureSetColdImportReadinessMarkdown(readiness, options = {}) {
-  return renderColdImportReadinessMarkdown(readiness, options);
-}
-
-export async function writeFixtureSetColdImportReadiness(readiness, options = {}) {
-  return writeColdImportReadiness(readiness, options);
-}
-
 export async function runFixtureSetColdImportReadiness(options = {}) {
   const readiness = await buildFixtureSetColdImportReadiness(options);
-  const paths = options.write === false ? null : await writeFixtureSetColdImportReadiness(readiness, options);
+  const paths = options.write === false ? null : await writeColdImportReadiness(readiness, options);
   return { readiness, paths };
 }
 
 export async function buildFixtureSetWorkspacePlan(options = {}) {
   const { config, report } = await loadFixtureSetReport(options);
   const rootDir = options.rootDir ?? config?.rootDir ?? options.cwd;
-  const readiness = options.readiness ?? buildColdImportReadiness({ ...options, report, rootDir });
-
-  return buildWorkspacePlan({
-    ...options,
-    report,
-    readiness,
-    rootDir,
-  });
-}
-
-export function renderFixtureSetWorkspacePlanMarkdown(plan, options = {}) {
-  return renderWorkspacePlanMarkdown(plan, options);
-}
-
-export function validateFixtureSetWorkspacePlan(plan, options = {}) {
-  return validateWorkspacePlan(plan, options);
-}
-
-export async function writeFixtureSetWorkspacePlan(plan, options = {}) {
-  return writeWorkspacePlan(plan, options);
+  return buildWorkspacePlan({ ...options, report, rootDir });
 }
 
 export async function runFixtureSetWorkspacePlan(options = {}) {
   const plan = await buildFixtureSetWorkspacePlan(options);
-  const paths = options.write === false ? null : await writeFixtureSetWorkspacePlan(plan, options);
+  const paths = options.write === false ? null : await writeWorkspacePlan(plan, options);
   return { plan, paths };
 }
 
@@ -157,21 +121,9 @@ export async function buildFixtureSetPlatformProbes(options = {}) {
   return buildPlatformProbes({ ...options, plan });
 }
 
-export function renderFixtureSetPlatformProbesMarkdown(report, options = {}) {
-  return renderPlatformProbesMarkdown(report, options);
-}
-
-export function validateFixtureSetPlatformProbes(report, options = {}) {
-  return validatePlatformProbes(report, options);
-}
-
-export async function writeFixtureSetPlatformProbes(report, options = {}) {
-  return writePlatformProbes(report, options);
-}
-
 export async function runFixtureSetPlatformProbes(options = {}) {
   const report = await buildFixtureSetPlatformProbes(options);
-  const paths = options.write === false ? null : await writeFixtureSetPlatformProbes(report, options);
+  const paths = options.write === false ? null : await writePlatformProbes(report, options);
   return { report, paths };
 }
 
@@ -218,15 +170,24 @@ export async function runPluginCheck(options = {}) {
   return result;
 }
 
-export async function capturePluginEntrypoint(entrypoint, options = {}) {
-  return captureEntrypoint(entrypoint, options);
-}
-
-export async function setupPluginInspector(options = {}) {
-  return writePluginInspectorInit(options);
-}
-
-export { createCaptureApi, renderTextSummary, validateColdImportReadiness, writeCiOutputArtifacts };
+export {
+  captureEntrypoint as capturePluginEntrypoint,
+  createCaptureApi,
+  renderColdImportReadinessMarkdown as renderFixtureSetColdImportReadinessMarkdown,
+  renderCompatibilityIssuesReport as renderFixtureSetIssuesReport,
+  renderCompatibilityMarkdownReport as renderFixtureSetMarkdownReport,
+  renderPlatformProbesMarkdown as renderFixtureSetPlatformProbesMarkdown,
+  renderTextSummary,
+  renderWorkspacePlanMarkdown as renderFixtureSetWorkspacePlanMarkdown,
+  validateColdImportReadiness,
+  validatePlatformProbes as validateFixtureSetPlatformProbes,
+  validateWorkspacePlan as validateFixtureSetWorkspacePlan,
+  writeCiOutputArtifacts,
+  writeColdImportReadiness as writeFixtureSetColdImportReadiness,
+  writePlatformProbes as writeFixtureSetPlatformProbes,
+  writePluginInspectorInit as setupPluginInspector,
+  writeWorkspacePlan as writeFixtureSetWorkspacePlan,
+};
 
 function executionAllowed(options) {
   return options.allowExecution === true || process.env.PLUGIN_INSPECTOR_EXECUTE_ISOLATED === "1";

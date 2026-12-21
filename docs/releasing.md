@@ -1,147 +1,76 @@
 # Releasing plugin-inspector
 
-`plugin-inspector` publishes from an annotated Git tag through the GitHub Actions
-release workflow. The workflow runs the test suite, verifies the npm tarball,
-publishes a GitHub release, and publishes the public npm package through npm
-trusted publishing.
+The [Release workflow](../.github/workflows/release.yml) publishes the npm
+package and the GitHub release from a signed, annotated tag. Get explicit
+owner approval before tagging or publishing. A manual run defaults to
+verification only.
 
-## First-time setup
+## Prepare the release
 
-Important: npm trusted publishing cannot create the initial package record. The
-package must already exist on npm before a trusted publisher can be configured.
-
-To preserve OIDC provenance for `0.1.0`, publish a temporary `0.0.0` bootstrap
-package with owner npm credentials, then configure trusted publishing and rerun
-the release workflow for `v0.1.0`.
-
-The `@openclaw` npm scope must exist and the publishing account must have write
-access to it. If that scope is not available, rename the package before the
-first publish.
-
-One safe bootstrap shape:
+Run these from the plugin-inspector checkout on Node.js 24.
 
 ```bash
-BOOTSTRAP_DIR="$(mktemp -d)"
-printf '{"name":"@openclaw/plugin-inspector","version":"0.0.0","description":"OpenClaw plugin inspector bootstrap placeholder","license":"MIT"}\n' > "${BOOTSTRAP_DIR}/package.json"
-printf '# @openclaw/plugin-inspector\n\nBootstrap placeholder. Use 0.1.0 or newer.\n' > "${BOOTSTRAP_DIR}/README.md"
-npm publish "${BOOTSTRAP_DIR}" --access public --tag bootstrap
-npm deprecate @openclaw/plugin-inspector@0.0.0 "Bootstrap placeholder; use 0.1.0 or newer."
-```
-
-Configure npm trusted publishing for `@openclaw/plugin-inspector`:
-
-- provider: GitHub Actions
-- organization/user: `openclaw`
-- repository: `plugin-inspector`
-- workflow filename: `release.yml`
-- environment: blank
-
-The package `repository.url` must continue to match
-`git+https://github.com/openclaw/plugin-inspector.git`.
-
-npm trusted publishing uses GitHub Actions OIDC and does not use an `NPM_TOKEN`
-secret. npm automatically creates provenance attestations for trusted publishes
-from a public GitHub repository.
-
-The equivalent CLI setup after the package exists is:
-
-```bash
-npm trust github @openclaw/plugin-inspector --repo openclaw/plugin-inspector --file release.yml
-```
-
-## Local verification
-
-```bash
+npm ci
 npm run release:local
-```
-
-This runs tests and the package-contents guard, which shells through
-`npm pack --dry-run --json` and fails if exported files, README assets, or
-expected examples are missing from the npm tarball. Once a version has been
-published, `npm publish --dry-run` rejects that same version, so the real
-publish check is the tag workflow.
-
-For normal patch prep before tagging, run the combined local readiness gate:
-
-```bash
-npm run release:readiness
-```
-
-That proves the package tarball locally and verifies Crabpot source-ref
-follow-through. It does not publish anything.
-
-Before creating a tag, move the `CHANGELOG.md` `Unreleased` notes into a
-versioned section like `## 0.3.1 - 2026-04-28`, update `package.json` to the
-same version, and update Crabpot's `pluginInspectorRef` to the exact release
-commit.
-
-Draft release notes from the current `Unreleased` section with:
-
-```bash
 npm run release:notes
-```
-
-Preview the exact patch-release edits without changing files:
-
-```bash
 npm run release:plan
 ```
 
-That prints the next patch version, release tag, changelog heading, Crabpot
-source ref, and post-publish Crabpot package pin.
+The local check runs the offline suite and inspects the file list from
+`npm pack --dry-run --json`. The notes and plan commands read the Unreleased
+section and preview the next patch without editing files.
 
-## Crabpot follow-through
+Move the Unreleased notes to a dated section such as
+`## 0.5.0 - 2026-12-05`. Keep the version in `package.json` and the lockfile
+in sync. Merge the release preparation and identify the exact commit to tag.
 
-Before tagging a release, update Crabpot's `pluginInspectorRef` to the
-plugin-inspector commit being released and run:
+## Verify Crabpot
+
+Set `pluginInspectorRef` in Crabpot's `scripts/plugin-inspector-source.mjs`
+to that commit. With both checkouts side by side, run the following from
+plugin-inspector at the release commit.
 
 ```bash
-npm run release:crabpot -- --crabpot ../crabpot
+npm run release:readiness
+(cd ../crabpot && CRABPOT_PLUGIN_INSPECTOR_CLI=source npm run plugin-inspector:smoke)
 ```
 
-The checklist verifies the source ref and prints the required Crabpot smoke
-commands:
+The checklist compares the source ref and prints the smoke commands.
+The source smoke uses the sibling checkout when available. Set
+`CRABPOT_PLUGIN_INSPECTOR_DIR` to its absolute path for a different layout.
 
-```bash
-CRABPOT_PLUGIN_INSPECTOR_CLI=source npm run plugin-inspector:smoke
-npm run plugin-inspector:smoke
-```
+## Verify the workflow
 
-After the npm package is published, update Crabpot's `pluginInspectorPackage` to
-the released version and run the stricter post-publish check:
+Dispatch `release.yml` on `main` with `tag_name` set to `v` followed by the
+package version and `dry_run=true`. Check that the run used the intended
+commit. It validates the version, tests, package contents, npm client and
+versioned notes. It creates no tag and publishes nothing.
+
+After approval and a successful dry run, push the signed, annotated tag for
+that exact commit. The workflow reads the matching changelog section for
+the release body. Release Drafter runs separately on manual dispatch.
+A manual Release run with `dry_run=false` publishes from an existing tag
+and requires the same approval.
+
+## Verify publication
+
+Check that the GitHub release matches the versioned notes and that npm serves
+the intended version and tarball. Update Crabpot's `pluginInspectorPackage`
+to the published version, then check the pins and both smoke modes.
 
 ```bash
 npm run release:crabpot -- --crabpot ../crabpot --published
+(cd ../crabpot && CRABPOT_PLUGIN_INSPECTOR_CLI=source npm run plugin-inspector:smoke)
+(cd ../crabpot && npm run plugin-inspector:smoke)
 ```
 
-Do not consider a release complete until the Crabpot source ref, package pin,
-local smoke proof, and Crabpot CI proof are all current.
+Verify Crabpot CI on the pin update before marking the release complete.
 
-## Publish
+## Trusted publishing
 
-After merging release preparation, dispatch `release.yml` on `main` with
-`tag_name=v<version>` and `dry_run=true`. This validates the selected commit,
-package contents, and versioned release notes without creating a tag or publishing.
-Require that run to pass before pushing the signed annotated release tag.
-
-
-For the initial release:
-
-```bash
-git tag -a v0.1.0 -m "plugin-inspector v0.1.0"
-git push origin v0.1.0
-```
-
-The same workflow can be triggered manually from GitHub Actions with
-`tag_name=v0.1.0` and `dry_run=false` to retry publication of an existing tag.
-Manual runs default to `dry_run=true`; tag pushes publish normally.
-
-If npm publish fails with `ENEEDAUTH` or a misleading package-not-found error,
-check that the npm trusted publisher configuration exactly matches the GitHub
-repository and `.github/workflows/release.yml`.
-
-## Release notes
-
-Release Drafter keeps a draft up to date from PR labels. For this first release,
-use the `CHANGELOG.md` `0.1.0` notes as the body if there is no PR history to
-summarize.
+npm uses GitHub Actions OIDC. For `ENEEDAUTH` or a misleading package-not-found
+error, check that the trusted publisher for `@openclaw/plugin-inspector`
+names `openclaw/plugin-inspector`, workflow `release.yml`, with no environment.
+The package repository URL must be
+`git+https://github.com/openclaw/plugin-inspector.git`. The workflow needs
+`id-token: write` and npm 11.5.1 or later.

@@ -28,6 +28,29 @@ import {
 } from "../src/advanced.js";
 import { buildReport } from "../src/report.js";
 
+function fixtureSummary({ fixture, inspection }) {
+  return {
+    id: fixture.id,
+    name: fixture.name,
+    priority: fixture.priority,
+    seams: fixture.seams,
+    why: fixture.why,
+    status: inspection.status,
+    hooks: inspection.hooks,
+    hookDetails: inspection.hookDetails,
+    registrations: inspection.registrations,
+    registrationDetails: inspection.registrationDetails,
+    manifestContracts: inspection.manifestContracts,
+    manifestFiles: [],
+    sourceFiles: inspection.sourceFiles,
+    pluginManifests: [],
+    package: null,
+    packages: [],
+    sdkImports: [],
+    sdkImportDetails: [],
+  };
+}
+
 function classifyFixturePackage(fixtureReport) {
   return classifyPackageContracts({
     fixture: { id: "fixture", path: "plugins/fixture" },
@@ -396,21 +419,8 @@ test("compatibility report assembly classifies fixtures, issues, probes, and com
       manifestFields: ["id"],
       manifestContractFields: [],
     },
-    buildFixtureReport: ({ fixture, inspection }) => ({
-      id: fixture.id,
-      name: fixture.name,
-      priority: fixture.priority,
-      seams: fixture.seams,
-      why: fixture.why,
-      status: inspection.status,
-      hooks: inspection.hooks,
-      hookDetails: inspection.hookDetails,
-      registrations: inspection.registrations,
-      registrationDetails: inspection.registrationDetails,
-      manifestContracts: inspection.manifestContracts,
-      manifestFiles: [],
-      sourceFiles: inspection.sourceFiles,
-      pluginManifests: [],
+    buildFixtureReport: (input) => ({
+      ...fixtureSummary(input),
       package: {
         path: "plugins/fixture/package.json",
         name: "fixture-plugin",
@@ -431,9 +441,8 @@ test("compatibility report assembly classifies fixtures, issues, probes, and com
           ],
         },
       },
-      packages: [],
       sdkImports: ["openclaw/plugin-sdk"],
-      sdkImportDetails: inspection.sdkImports,
+      sdkImportDetails: input.inspection.sdkImports,
     }),
   });
 
@@ -487,20 +496,8 @@ test("compatibility report includes internal findings by default and filters aut
       manifestFields: ["id"],
       manifestContractFields: [],
     },
-    buildFixtureReport: ({ fixture, inspection }) => ({
-      id: fixture.id,
-      name: fixture.name,
-      priority: fixture.priority,
-      seams: fixture.seams,
-      why: fixture.why,
-      status: inspection.status,
-      hooks: inspection.hooks,
-      hookDetails: inspection.hookDetails,
-      registrations: inspection.registrations,
-      registrationDetails: inspection.registrationDetails,
-      manifestContracts: inspection.manifestContracts,
-      manifestFiles: [],
-      sourceFiles: inspection.sourceFiles,
+    buildFixtureReport: (input) => ({
+      ...fixtureSummary(input),
       pluginManifests: [
         { path: "openclaw.plugin.json", id: "fixture", version: "1.0.0", keys: ["id", "version"], contracts: [] },
       ],
@@ -513,9 +510,6 @@ test("compatibility report includes internal findings by default and filters aut
         optionalDependencies: [],
         openclaw: { compatPluginApi: "^1.0.0", entrypoints: [], unsupportedMetadata: [] },
       },
-      packages: [],
-      sdkImports: [],
-      sdkImportDetails: [],
     }),
   };
 
@@ -602,26 +596,7 @@ test("compatibility report uses runtime capture for registration gaps, not seman
         },
       ],
     },
-    buildFixtureReport: ({ fixture, inspection }) => ({
-      id: fixture.id,
-      name: fixture.name,
-      priority: fixture.priority,
-      seams: fixture.seams,
-      why: fixture.why,
-      status: inspection.status,
-      hooks: inspection.hooks,
-      hookDetails: inspection.hookDetails,
-      registrations: inspection.registrations,
-      registrationDetails: inspection.registrationDetails,
-      manifestContracts: inspection.manifestContracts,
-      manifestFiles: [],
-      sourceFiles: inspection.sourceFiles,
-      pluginManifests: [],
-      package: null,
-      packages: [],
-      sdkImports: [],
-      sdkImportDetails: [],
-    }),
+    buildFixtureReport: fixtureSummary,
   });
 
   const coveredCodes = report.issues
@@ -1014,20 +989,14 @@ test("package contract classifier compares minimum host semver with the build ve
   assert.equal(hasDriftWarning(">=2026.7.1", "not-semver"), true);
 });
 
-test("package contract classifier reports advertised npm pack blockers", () => {
-  const result = classifyFixturePackage({
+function classifyPackFiles(npmPack) {
+  return classifyFixturePackage({
     pluginManifests: [{ path: "plugins/fixture/openclaw.plugin.json", version: "1.0.0" }],
     package: {
       path: "plugins/fixture/package.json",
       name: "@openclaw/fixture-plugin",
       version: "1.0.0",
-      npmPack: {
-        advertised: true,
-        private: true,
-        filesMode: "allowlist",
-        files: ["README.md"],
-        invalidFileSpecs: ["../secrets"],
-      },
+      npmPack: { advertised: true, filesMode: "allowlist", ...npmPack },
       dependencies: [],
       peerDependencies: [],
       optionalDependencies: [],
@@ -1051,47 +1020,23 @@ test("package contract classifier reports advertised npm pack blockers", () => {
       },
     },
   });
+}
 
+test("package contract classifier reports advertised npm pack blockers", () => {
+  const result = classifyPackFiles({
+    private: true,
+    files: ["README.md"],
+    invalidFileSpecs: ["../secrets"],
+  });
   assert.ok(result.warnings.some((finding) => finding.code === "package-npm-pack-unavailable"));
   assert.ok(result.warnings.some((finding) => finding.code === "package-npm-pack-metadata-missing"));
   assert.ok(result.warnings.some((finding) => finding.code === "package-npm-pack-entrypoint-missing"));
   assert.ok(result.decisions.some((decision) => decision.seam === "package-artifact"));
 
-  const globResult = classifyFixturePackage({
-    pluginManifests: [{ path: "plugins/fixture/openclaw.plugin.json", version: "1.0.0" }],
-    package: {
-      path: "plugins/fixture/package.json",
-      name: "@openclaw/fixture-plugin",
-      version: "1.0.0",
-      npmPack: {
-        advertised: true,
-        private: false,
-        filesMode: "allowlist",
-        files: ["src/**/*.js", "openclaw.plugin.json"],
-        invalidFileSpecs: [],
-      },
-      dependencies: [],
-      peerDependencies: [],
-      optionalDependencies: [],
-      openclaw: {
-        compatPluginApi: "^1.0.0",
-        install: {
-          npmSpec: "@openclaw/fixture-plugin",
-        },
-        release: {
-          publishToNpm: true,
-        },
-        entrypoints: [
-          {
-            kind: "extension",
-            specifier: "src/index.js",
-            relativePath: "plugins/fixture/src/index.js",
-            exists: true,
-            requiresBuild: false,
-          },
-        ],
-      },
-    },
+  const globResult = classifyPackFiles({
+    private: false,
+    files: ["src/**/*.js", "openclaw.plugin.json"],
+    invalidFileSpecs: [],
   });
 
   assert.equal(globResult.warnings.some((finding) => finding.code.startsWith("package-npm-pack-")), false);

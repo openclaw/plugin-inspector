@@ -29,7 +29,7 @@ export async function buildCompatibilityFixtureReport({ fixture, inspection, che
   const pluginManifests = await readPluginManifests({ checkoutPath, sourceRoot, rootDir });
   const securityManifests = await readSecurityManifests({ checkoutPath, sourceRoot, rootDir });
   const packageSummaries = await readPackageSummaries({ checkoutPath, sourceRoot, rootDir });
-  const packageJson = selectPrimaryPackage(packageSummaries);
+  const packageJson = packageSummaries[0] ?? null;
   const sdkImports = unique((inspection.sdkImports ?? []).map((sdkImport) => sdkImport.specifier));
 
   return {
@@ -57,12 +57,12 @@ export async function buildCompatibilityFixtureReport({ fixture, inspection, che
   };
 }
 
+function manifestPaths(sourceRoot, checkoutPath, name) {
+  return unique([path.join(sourceRoot, name), path.join(checkoutPath, name)]).filter(existsSync);
+}
+
 export async function readPluginManifests({ checkoutPath, sourceRoot, rootDir = process.cwd() }) {
-  const candidates = unique(
-    [path.join(sourceRoot, "openclaw.plugin.json"), path.join(checkoutPath, "openclaw.plugin.json")].filter(
-      existsSync,
-    ),
-  );
+  const candidates = manifestPaths(sourceRoot, checkoutPath, "openclaw.plugin.json");
   const manifests = [];
 
   for (const manifestPath of candidates) {
@@ -84,12 +84,7 @@ export async function readPluginManifests({ checkoutPath, sourceRoot, rootDir = 
 }
 
 export async function readSecurityManifests({ checkoutPath, sourceRoot, rootDir = process.cwd() }) {
-  const candidates = unique(
-    [
-      path.join(sourceRoot, unsupportedSecurityManifestName),
-      path.join(checkoutPath, unsupportedSecurityManifestName),
-    ].filter(existsSync),
-  );
+  const candidates = manifestPaths(sourceRoot, checkoutPath, unsupportedSecurityManifestName);
   const manifests = [];
 
   for (const manifestPath of candidates) {
@@ -98,9 +93,9 @@ export async function readSecurityManifests({ checkoutPath, sourceRoot, rootDir 
       const manifest = await readJsonFile(manifestPath);
       manifests.push({
         path: relativePath,
-        schema: typeof manifest.$schema === "string" ? manifest.$schema : null,
-        version: typeof manifest.version === "string" ? manifest.version : null,
-        plugin: typeof manifest.plugin === "string" ? manifest.plugin : null,
+        schema: stringOrNull(manifest.$schema),
+        version: stringOrNull(manifest.version),
+        plugin: stringOrNull(manifest.plugin),
         expectedBehaviorCount: Array.isArray(manifest.expectedBehaviors)
           ? manifest.expectedBehaviors.length
           : 0,
@@ -142,26 +137,19 @@ export async function readPackageSummaries({ checkoutPath, sourceRoot, rootDir =
 export function summarizePackage(packagePath, packageJson, options = {}) {
   const rootDir = options.rootDir ?? process.cwd();
   const packageDir = path.dirname(packagePath);
-  const openclaw = packageJson.openclaw
+  const metadata = packageJson.openclaw;
+  const openclaw = metadata
     ? {
-        extensions: arrayValues(packageJson.openclaw.extensions),
-        runtimeExtensions: arrayValues(packageJson.openclaw.runtimeExtensions),
-        setupEntry: typeof packageJson.openclaw.setupEntry === "string" ? packageJson.openclaw.setupEntry : null,
-        runtimeSetupEntry:
-          typeof packageJson.openclaw.runtimeSetupEntry === "string" ? packageJson.openclaw.runtimeSetupEntry : null,
-        compatPluginApi:
-          typeof packageJson.openclaw.compat?.pluginApi === "string" ? packageJson.openclaw.compat.pluginApi : null,
-        buildOpenClawVersion:
-          typeof packageJson.openclaw.build?.openclawVersion === "string"
-            ? packageJson.openclaw.build.openclawVersion
-            : null,
-        buildPluginSdkVersion:
-          typeof packageJson.openclaw.build?.pluginSdkVersion === "string"
-            ? packageJson.openclaw.build.pluginSdkVersion
-            : null,
-        install: summarizeOpenClawInstall(packageJson.openclaw.install),
-        release: summarizeOpenClawRelease(packageJson.openclaw.release),
-        unsupportedMetadata: unsupportedOpenClawPackageMetadata(packageJson.openclaw),
+        extensions: arrayValues(metadata.extensions),
+        runtimeExtensions: arrayValues(metadata.runtimeExtensions),
+        setupEntry: stringOrNull(metadata.setupEntry),
+        runtimeSetupEntry: stringOrNull(metadata.runtimeSetupEntry),
+        compatPluginApi: stringOrNull(metadata.compat?.pluginApi),
+        buildOpenClawVersion: stringOrNull(metadata.build?.openclawVersion),
+        buildPluginSdkVersion: stringOrNull(metadata.build?.pluginSdkVersion),
+        install: summarizeOpenClawInstall(metadata.install),
+        release: summarizeOpenClawRelease(metadata.release),
+        unsupportedMetadata: unsupportedOpenClawPackageMetadata(metadata),
       }
     : null;
 
@@ -174,7 +162,7 @@ export function summarizePackage(packagePath, packageJson, options = {}) {
     name: packageJson.name ?? null,
     version: packageJson.version ?? null,
     type: packageJson.type ?? null,
-    main: typeof packageJson.main === "string" ? packageJson.main : null,
+    main: stringOrNull(packageJson.main),
     npmPack: summarizeNpmPack(packageJson, openclaw),
     dependencies: Object.keys(packageJson.dependencies ?? {}).sort(),
     peerDependencies: Object.keys(packageJson.peerDependencies ?? {}).sort(),
@@ -189,20 +177,25 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
   const logs = [];
   const decisions = [];
   const packageSummary = fixtureReport.package;
+
+  function warn({ code, message, evidence, seam, action, decisionEvidence }) {
+    warnings.push({ fixture: fixture.id, code, level: "warning", message, evidence });
+    decisions.push({ fixture: fixture.id, decision: "plugin-upstream-fix", seam, action, evidence: decisionEvidence });
+  }
+
+  function suggestColdImport({ code, message, evidence, action, decisionEvidence }) {
+    suggestions.push({ fixture: fixture.id, code, level: "suggestion", message, evidence });
+    decisions.push({ fixture: fixture.id, decision: "inspector-follow-up", seam: "cold-import", action, evidence: decisionEvidence });
+  }
+
   if (!packageSummary) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-json-missing",
-      level: "warning",
       message: "fixture has no package.json to describe install and plugin entrypoint metadata",
       evidence: [fixture.path],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to publish package metadata before treating install/cold-import checks as covered.",
-      evidence: fixture.path,
+      decisionEvidence: fixture.path,
     });
     return { warnings, suggestions, logs, decisions };
   }
@@ -224,19 +217,13 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
     .filter((version) => typeof version === "string" && version.length > 0);
   const mismatchedManifestVersions = manifestVersions.filter((version) => version !== packageSummary.version);
   if (packageSummary.version && mismatchedManifestVersions.length > 0) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-manifest-version-drift",
-      level: "warning",
       message: "package.json and openclaw.plugin.json publish different versions",
       evidence: [`package:${packageSummary.version}`, ...mismatchedManifestVersions.map((version) => `manifest:${version}`)],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to keep package and manifest versions aligned before relying on release compatibility signals.",
-      evidence: `${packageSummary.version} != ${mismatchedManifestVersions.join(", ")}`,
+      decisionEvidence: `${packageSummary.version} != ${mismatchedManifestVersions.join(", ")}`,
     });
   }
 
@@ -244,126 +231,82 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
     (manifest) => typeof manifest.name !== "string" || manifest.name.trim().length === 0,
   );
   if (missingManifestNames.length > 0) {
-    warnings.push({
-      fixture: fixture.id,
+    const evidence = missingManifestNames.map((manifest) => manifest.path ?? "openclaw.plugin.json");
+    warn({
       code: "manifest-name-missing",
-      level: "warning",
       message: "openclaw.plugin.json does not declare a display name",
-      evidence: missingManifestNames.map((manifest) => manifest.path ?? "openclaw.plugin.json"),
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
+      evidence,
       seam: "manifest-metadata",
       action: "Ask the plugin to declare openclaw.plugin.json name so registries and tools can derive a human-readable title.",
-      evidence: missingManifestNames.map((manifest) => manifest.path ?? "openclaw.plugin.json").join(", "),
+      decisionEvidence: evidence.join(", "),
     });
   }
 
   if (packageSummary.openclaw && !packageSummary.openclaw.compatPluginApi) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-plugin-api-compat-missing",
-      level: "warning",
       message: "package openclaw metadata does not declare compat.pluginApi",
       evidence: [packageSummary.path],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to declare the plugin API range it was built against.",
-      evidence: packageSummary.path,
+      decisionEvidence: packageSummary.path,
     });
   }
 
   if ((packageSummary.openclaw?.unsupportedMetadata ?? []).length > 0) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-openclaw-unsupported-metadata",
-      level: "warning",
       message: "package declares unsupported OpenClaw metadata",
       evidence: packageSummary.openclaw.unsupportedMetadata,
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Remove unsupported OpenClaw metadata; native plugins use openclaw.plugin.json plus supported package openclaw fields.",
-      evidence: packageSummary.openclaw.unsupportedMetadata.join(", "),
+      decisionEvidence: packageSummary.openclaw.unsupportedMetadata.join(", "),
     });
   }
 
   const installMetadataIssues = packageInstallMetadataIssues(packageSummary);
   if (installMetadataIssues.length > 0) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-install-metadata-incomplete",
-      level: "warning",
       message: "package OpenClaw install metadata does not match advertised release targets",
       evidence: installMetadataIssues,
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to align openclaw.install metadata with openclaw.release publishing targets.",
-      evidence: installMetadataIssues.join(", "),
+      decisionEvidence: installMetadataIssues.join(", "),
     });
   }
 
   if (packageMinHostVersionDrift(packageSummary)) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-min-host-version-drift",
-      level: "warning",
       message: "package openclaw.install.minHostVersion is not a semver floor for the target OpenClaw build version",
       evidence: [
         `minHostVersion:${packageSummary.openclaw.install.minHostVersion}`,
         `buildOpenClawVersion:${packageSummary.openclaw.buildOpenClawVersion}`,
       ],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to publish install.minHostVersion as a semver floor for the OpenClaw package surface it targets.",
-      evidence: packageSummary.path,
+      decisionEvidence: packageSummary.path,
     });
   }
 
-  const npmPackIssues = packageNpmPackIssues(packageSummary, fixtureReport);
-  for (const finding of npmPackIssues) {
-    warnings.push({
-      fixture: fixture.id,
-      code: finding.code,
-      level: "warning",
-      message: finding.message,
-      evidence: finding.evidence,
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
+  for (const finding of packageNpmPackIssues(packageSummary, fixtureReport)) {
+    warn({
+      ...finding,
       seam: "package-artifact",
       action: "Ask the plugin to make its advertised npm install artifact match the published OpenClaw metadata.",
-      evidence: finding.evidence.join(", "),
+      decisionEvidence: finding.evidence.join(", "),
     });
   }
 
   if (packageSummary.openclaw && packageSummary.openclaw.entrypoints.length === 0) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-openclaw-entry-missing",
-      level: "warning",
       message: "package openclaw metadata does not declare plugin entrypoints",
       evidence: [packageSummary.path],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-entrypoint",
       action: "Ask the plugin to declare openclaw.extensions or runtimeExtensions so cold import can target the correct entrypoint.",
-      evidence: packageSummary.path,
+      decisionEvidence: packageSummary.path,
     });
   }
 
@@ -375,55 +318,35 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
   );
 
   if (buildEntrypoints.length > 0) {
-    suggestions.push({
-      fixture: fixture.id,
+    suggestColdImport({
       code: "package-build-artifact-entrypoint",
-      level: "suggestion",
       message: "package OpenClaw entrypoint points at build output that is not present in the source fixture checkout",
       evidence: buildEntrypoints.map((entrypoint) => `${entrypoint.kind}:${entrypoint.specifier} -> ${entrypoint.relativePath}`),
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "inspector-follow-up",
-      seam: "cold-import",
       action: "Run the plugin build or resolve source entrypoint aliases before cold-importing this fixture.",
-      evidence: buildEntrypoints.map((entrypoint) => entrypoint.specifier).join(", "),
+      decisionEvidence: buildEntrypoints.map((entrypoint) => entrypoint.specifier).join(", "),
     });
   }
 
   if (plainMissingEntrypoints.length > 0) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-entrypoint-missing",
-      level: "warning",
       message: "package OpenClaw entrypoint does not exist in the fixture checkout",
       evidence: plainMissingEntrypoints.map((entrypoint) => `${entrypoint.kind}:${entrypoint.specifier} -> ${entrypoint.relativePath}`),
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-entrypoint",
       action: "Ask the plugin to publish a valid OpenClaw entrypoint or update package metadata.",
-      evidence: plainMissingEntrypoints.map((entrypoint) => entrypoint.specifier).join(", "),
+      decisionEvidence: plainMissingEntrypoints.map((entrypoint) => entrypoint.specifier).join(", "),
     });
   }
 
   const sourceEntrypoints =
-    packageSummary.openclaw?.entrypoints.filter((entrypoint) => entrypoint.exists && entrypoint.relativePath.endsWith(".ts")) ?? [];
+    entrypoints.filter((entrypoint) => entrypoint.exists && entrypoint.relativePath.endsWith(".ts"));
   if (sourceEntrypoints.length > 0) {
-    suggestions.push({
-      fixture: fixture.id,
+    suggestColdImport({
       code: "package-typescript-source-entrypoint",
-      level: "suggestion",
       message: "package OpenClaw entrypoint resolves to TypeScript source in this fixture checkout",
       evidence: sourceEntrypoints.map((entrypoint) => `${entrypoint.kind}:${entrypoint.relativePath}`),
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "inspector-follow-up",
-      seam: "cold-import",
       action: "Compile TypeScript source or run a loader before cold-importing this fixture entrypoint.",
-      evidence: sourceEntrypoints.map((entrypoint) => entrypoint.relativePath).join(", "),
+      decisionEvidence: sourceEntrypoints.map((entrypoint) => entrypoint.relativePath).join(", "),
     });
   }
 
@@ -432,37 +355,24 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
     ...packageSummary.peerDependencies,
     ...packageSummary.optionalDependencies,
   ]).filter((dependency) => !hostLinkedRuntimeDependencies.has(dependency));
-  if (packageSummary.openclaw?.entrypoints.length > 0 && runtimeDependencies.length > 0) {
-    suggestions.push({
-      fixture: fixture.id,
+  if (entrypoints.length > 0 && runtimeDependencies.length > 0) {
+    suggestColdImport({
       code: "package-dependency-install-required",
-      level: "suggestion",
       message: "package declares runtime dependencies that must be installed before cold import",
       evidence: runtimeDependencies.map((dependency) => `${dependency} @ ${packageSummary.path}`),
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "inspector-follow-up",
-      seam: "cold-import",
       action: "Install runtime dependencies in an isolated workspace before executing this fixture entrypoint.",
-      evidence: runtimeDependencies.join(", "),
+      decisionEvidence: runtimeDependencies.join(", "),
     });
   }
 
   if (inspection.registrations.length > 0 && !packageSummary.openclaw) {
-    warnings.push({
-      fixture: fixture.id,
+    warn({
       code: "package-openclaw-metadata-missing",
-      level: "warning",
       message: "fixture registers plugin APIs but the selected package.json has no openclaw metadata",
       evidence: [packageSummary.path, ...inspection.registrations],
-    });
-    decisions.push({
-      fixture: fixture.id,
-      decision: "plugin-upstream-fix",
       seam: "package-metadata",
       action: "Ask the plugin to declare OpenClaw install and entrypoint metadata in package.json.",
-      evidence: packageSummary.path,
+      decisionEvidence: packageSummary.path,
     });
   }
 
@@ -870,10 +780,10 @@ function classifyHookNameCoverage({ fixture, inspection, targetOpenClaw, logs, f
   addVersionDerivedFinding({
     ...findingContext,
     finding: {
-    fixture: fixture.id,
-    code: "unknown-hook-name",
-    message: "fixture registers hooks that are not present in the target OpenClaw hook registry",
-    evidence: detailEvidence(unknownHooks),
+      fixture: fixture.id,
+      code: "unknown-hook-name",
+      message: "fixture registers hooks that are not present in the target OpenClaw hook registry",
+      evidence: detailEvidence(unknownHooks),
     },
   });
 }
@@ -902,10 +812,10 @@ function classifyRegistrationNameCoverage({ fixture, inspection, targetOpenClaw,
   addVersionDerivedFinding({
     ...findingContext,
     finding: {
-    fixture: fixture.id,
-    code: "unknown-registration-name",
-    message: "fixture calls api.register* methods that are not present in the target OpenClaw plugin API builder",
-    evidence: detailEvidence(unknownRegistrations),
+      fixture: fixture.id,
+      code: "unknown-registration-name",
+      message: "fixture calls api.register* methods that are not present in the target OpenClaw plugin API builder",
+      evidence: detailEvidence(unknownRegistrations),
     },
   });
 }
@@ -1201,10 +1111,6 @@ function shouldSkipPackageDir(name) {
   return name === ".git" || name === "node_modules" || name === "dist" || name === "build" || name === "coverage";
 }
 
-function selectPrimaryPackage(packages) {
-  return packages[0] ?? null;
-}
-
 function summarizeOpenClawInstall(install) {
   if (!install || typeof install !== "object") {
     return null;
@@ -1231,9 +1137,7 @@ function unsupportedOpenClawPackageMetadata(openclaw) {
   if (!openclaw || typeof openclaw !== "object") {
     return [];
   }
-  return Object.keys(openclaw)
-    .filter((key) => key === "bundle")
-    .map((key) => `openclaw.${key}`);
+  return Object.keys(openclaw).includes("bundle") ? ["openclaw.bundle"] : [];
 }
 
 function summarizeNpmPack(packageJson, openclaw) {

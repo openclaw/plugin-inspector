@@ -150,8 +150,7 @@ async function preparePackageArchive(resolvedTarget, options) {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const response = await fetchWithTimeout(fetchImpl, downloadUrlFor(resolvedTarget), {}, options, "npm archive");
   if (!response.ok) {
-    await cancelBody(response.body);
-    throw new Error(`failed to download OpenClaw ${resolvedTarget.version}: HTTP ${response.status}`);
+    return rejectDownload(response.body, new Error(`failed to download OpenClaw ${resolvedTarget.version}: HTTP ${response.status}`));
   }
   const archive = await readLimitedBody(response, maxArchiveBytes(options), "npm archive");
   verifyArchive(archive, resolvedTarget.source);
@@ -212,8 +211,7 @@ async function fetchJson(url, fetchImpl, options = {}) {
     "npm metadata",
   );
   if (!response.ok) {
-    await cancelBody(response.body);
-    throw new Error(`failed to resolve OpenClaw npm metadata: HTTP ${response.status}`);
+    return rejectDownload(response.body, new Error(`failed to resolve OpenClaw npm metadata: HTTP ${response.status}`));
   }
   const body = await readLimitedBody(response, maxMetadataBytes(options), "npm metadata");
   return JSON.parse(body.toString("utf8"));
@@ -230,8 +228,7 @@ async function fetchWithTimeout(fetchImpl, url, init, options, what) {
 async function readLimitedBody(response, maxBytes, what) {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {
-    await cancelBody(response.body);
-    throw targetDownloadLimitError(what, maxBytes);
+    return rejectDownload(response.body, targetDownloadLimitError(what, maxBytes));
   }
 
   let reader;
@@ -250,10 +247,7 @@ async function readLimitedBody(response, maxBytes, what) {
       if (done) break;
       received += value.byteLength;
       if (received > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {}
-        throw targetDownloadLimitError(what, maxBytes);
+        return await rejectDownload(reader, targetDownloadLimitError(what, maxBytes));
       }
       chunks.push(value);
     }
@@ -265,10 +259,13 @@ async function readLimitedBody(response, maxBytes, what) {
   }
 }
 
-async function cancelBody(body) {
+async function rejectDownload(body, error) {
   try {
     await body?.cancel?.();
-  } catch {}
+  } catch (cause) {
+    error.cause = cause;
+  }
+  throw error;
 }
 
 function fetchTimeoutMs(options) {

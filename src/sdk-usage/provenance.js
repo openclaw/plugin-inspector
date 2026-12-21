@@ -577,5 +577,9 @@ export function createProvenance({ checker, program, localSource, sources, targe
   // Direct entry discovery may also have observed an as-yet unmarked parameter.
   directCache = new WeakMap();
 
-  return { resolve, select, exported, moduleValue, literal, literals, hasUnresolvedCallTarget: (node) => unresolvedCallTargets.has(node), typeValue: (node) => consumeWork(node) ? typeValue(node) : undefined };
+  return {
+    resolve, select, moduleValue, literals,
+    hasUnresolvedCallTarget: (node) => unresolvedCallTargets.has(node),
+    typeValue: (node) => consumeWork(node) ? typeValue(node) : undefined,
+  };
 }

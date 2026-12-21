@@ -76,6 +76,8 @@ export async function writeRuntimeProfile(profile, options = {}) {
 
 export function renderRuntimeProfileMarkdown(profile, options = {}) {
   const title = options.title ?? options.reportTitle ?? defaultRuntimeProfileOptions.reportTitle;
+  const rssSamples = profile.summary.rssSampleCount ?? rssSampleCount(profile.commands);
+  const cpuSamples = profile.summary.cpuSampleCount ?? cpuSampleCount(profile.commands);
   return [
     `# ${title}`,
     "",
@@ -91,14 +93,11 @@ export function renderRuntimeProfileMarkdown(profile, options = {}) {
         ["Command P95 wall time", `${profile.summary.p95WallMs} ms`],
         ["Wall time basis", profile.summary.wallTimeBasis ?? "command-median-p95"],
         ["Profile samples", profile.summary.sampleCount ?? sampleCount(profile.commands)],
-        ["RSS samples", profile.summary.rssSampleCount ?? rssSampleCount(profile.commands)],
-        ["CPU samples", profile.summary.cpuSampleCount ?? cpuSampleCount(profile.commands)],
-        ["Max peak RSS", formatSampledMetric(profile.summary.maxPeakRssMb, profile.summary.rssSampleCount ?? rssSampleCount(profile.commands))],
-        ["Max RSS delta", formatSampledMetric(profile.summary.maxRssDeltaMb, profile.summary.rssSampleCount ?? rssSampleCount(profile.commands))],
-        [
-          "Max CPU estimate",
-          formatSampledMetric(profile.summary.maxCpuMsEstimate, profile.summary.cpuSampleCount ?? cpuSampleCount(profile.commands), "ms"),
-        ],
+        ["RSS samples", rssSamples],
+        ["CPU samples", cpuSamples],
+        ["Max peak RSS", formatSampledMetric(profile.summary.maxPeakRssMb, rssSamples)],
+        ["Max RSS delta", formatSampledMetric(profile.summary.maxRssDeltaMb, rssSamples)],
+        ["Max CPU estimate", formatSampledMetric(profile.summary.maxCpuMsEstimate, cpuSamples, "ms")],
         ["Max harness heap delta", `${profile.summary.maxHarnessHeapDeltaMb} MB`],
       ],
       ["Metric", "Value"],
@@ -188,14 +187,11 @@ function summarizeProfile(commands) {
   const maxRssDeltaMb = Math.max(0, ...commands.map((command) => command.rssDeltaMb.max));
   const maxCpuMsEstimate = Math.max(0, ...commands.map((command) => command.cpuMsEstimate.max));
   const maxHarnessHeapDeltaMb = Math.max(0, ...commands.map((command) => command.harnessHeapDeltaMb.max));
-  const totalSampleCount = sampleCount(commands);
-  const totalRssSampleCount = rssSampleCount(commands);
-  const totalCpuSampleCount = cpuSampleCount(commands);
   return {
     commandCount: commands.length,
-    sampleCount: totalSampleCount,
-    rssSampleCount: totalRssSampleCount,
-    cpuSampleCount: totalCpuSampleCount,
+    sampleCount: sampleCount(commands),
+    rssSampleCount: rssSampleCount(commands),
+    cpuSampleCount: cpuSampleCount(commands),
     wallTimeBasis: "command-median-p95",
     p50WallMs: percentile(wallTimes, 0.5),
     p95WallMs: percentile(wallTimes, 0.95),
@@ -207,18 +203,13 @@ function summarizeProfile(commands) {
 }
 
 function summarizeCommand(command, samples) {
-  const wallMs = sortedMetric(samples, "wallMs");
-  const peakRssMb = sortedMetric(samples, "peakRssMb");
-  const rssDeltaMb = sortedMetric(samples, "rssDeltaMb");
-  const peakCpuPercent = sortedMetric(samples, "peakCpuPercent");
-  const cpuMsEstimate = sortedMetric(samples, "cpuMsEstimate");
+  const metric = (field) => summarizeNumbers(sortedMetric(samples, field));
   const statSampleCount = samples.reduce((sum, sample) => sum + (sample.statSampleCount ?? 0), 0);
   const rssSampleTotal = samples.reduce(
     (sum, sample) => sum + (sample.rssSampleCount ?? (sample.peakRssMb > 0 ? 1 : 0)),
     0,
   );
   const cpuSampleTotal = samples.reduce((sum, sample) => sum + (sample.cpuSampleCount ?? 0), 0);
-  const harnessHeapDeltaMb = sortedMetric(samples, "harnessHeapDeltaMb");
   const commandName = command.command ?? process.execPath;
   return {
     id: command.id,
@@ -226,12 +217,12 @@ function summarizeCommand(command, samples) {
     category: command.category,
     command: [commandName, ...(command.args ?? [])].join(" "),
     samples,
-    wallMs: summarizeNumbers(wallMs),
-    peakRssMb: summarizeNumbers(peakRssMb),
-    rssDeltaMb: summarizeNumbers(rssDeltaMb),
-    peakCpuPercent: summarizeNumbers(peakCpuPercent),
-    cpuMsEstimate: summarizeNumbers(cpuMsEstimate),
-    harnessHeapDeltaMb: summarizeNumbers(harnessHeapDeltaMb),
+    wallMs: metric("wallMs"),
+    peakRssMb: metric("peakRssMb"),
+    rssDeltaMb: metric("rssDeltaMb"),
+    peakCpuPercent: metric("peakCpuPercent"),
+    cpuMsEstimate: metric("cpuMsEstimate"),
+    harnessHeapDeltaMb: metric("harnessHeapDeltaMb"),
     statSampleCount,
     rssSampleCount: rssSampleTotal,
     cpuSampleCount: cpuSampleTotal,
@@ -240,34 +231,19 @@ function summarizeCommand(command, samples) {
 }
 
 function summarizeCommandGroups(commands) {
-  const groups = new Map();
-  for (const command of commands) {
-    const category = command.category ?? "uncategorized";
-    const existing = groups.get(category) ?? [];
-    existing.push(command);
-    groups.set(category, existing);
-  }
+  const groups = Map.groupBy(commands, (command) => command.category ?? "uncategorized");
   return [...groups.entries()].map(([category, categoryCommands]) => {
-    const wallTimes = categoryCommands
-      .flatMap((command) => command.samples.map((sample) => sample.wallMs))
-      .sort((left, right) => left - right);
-    const peakRss = categoryCommands
-      .flatMap((command) => command.samples.map((sample) => sample.peakRssMb))
-      .sort((left, right) => left - right);
-    const cpuMs = categoryCommands
-      .flatMap((command) => command.samples.map((sample) => sample.cpuMsEstimate))
-      .sort((left, right) => left - right);
-    const groupRssSampleCount = rssSampleCount(categoryCommands);
-    const groupCpuSampleCount = cpuSampleCount(categoryCommands);
+    const samples = categoryCommands.flatMap((command) => command.samples);
+    const wallTimes = sortedMetric(samples, "wallMs");
     return {
       category,
       commandCount: categoryCommands.length,
       p50WallMs: percentile(wallTimes, 0.5),
       p95WallMs: percentile(wallTimes, 0.95),
-      maxPeakRssMb: peakRss.at(-1) ?? 0,
-      maxCpuMsEstimate: cpuMs.at(-1) ?? 0,
-      rssSampleCount: groupRssSampleCount,
-      cpuSampleCount: groupCpuSampleCount,
+      maxPeakRssMb: sortedMetric(samples, "peakRssMb").at(-1) ?? 0,
+      maxCpuMsEstimate: sortedMetric(samples, "cpuMsEstimate").at(-1) ?? 0,
+      rssSampleCount: rssSampleCount(categoryCommands),
+      cpuSampleCount: cpuSampleCount(categoryCommands),
       commands: categoryCommands.map((command) => command.id),
     };
   });
