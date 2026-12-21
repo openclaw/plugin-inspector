@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCaptureApi } from "./capture-api.js";
+import { unique } from "./collections.js";
 import { captureApiOptionsForPlugin, findRegisterExport } from "./capture-config.js";
 import { fixtureCheckoutPath, fixtureSourceRoot, isPluginRootConfig } from "./config.js";
 import { buildCompatibilityFixtureReport } from "./fixture-summary.js";
@@ -132,16 +133,14 @@ async function inspectPluginSource(fixture, options) {
     ? sourceRoot
     : checkoutPath;
   const packageInspection = await readPackageMetadata(config, checkoutPath, sourceRoot);
-  const includeBuildArtifacts = shouldScanBuildArtifacts(fixture, packageInspection);
   const files = await listSourceFiles(sourceRoot, {
-    includeBuild: includeBuildArtifacts,
-    includeDist: includeBuildArtifacts,
+    includeBuildArtifacts: shouldScanBuildArtifacts(fixture, packageInspection),
   });
   if (sourceRoot !== checkoutPath) {
     files.push(...(await listSourceFiles(checkoutPath, { shallowRootOnly: true })));
   }
   files.push(...packageInspection.entrypointFiles);
-  const sourceFiles = uniquePaths(files);
+  const sourceFiles = unique(files);
 
   const hooks = new Set();
   const registrations = new Set();
@@ -315,10 +314,6 @@ async function captureEntrypointInChild(entrypoint, options) {
   } catch (error) {
     throw classifyChildCaptureError(error, options.mockSdk);
   }
-}
-
-export function classifyMockSdkCaptureError(error) {
-  return classifyChildCaptureError(error, true);
 }
 
 function classifyChildCaptureError(error, mockSdk) {
@@ -643,7 +638,7 @@ function collectEntrypoint(entrypoints, entrypointFiles, packageDir, value) {
   if (typeof value === "string" && value.length > 0) {
     entrypoints.add(value);
     for (const candidate of entrypointCandidates(packageDir, value)) {
-      if (existsSync(candidate) && isSourceFile(path.basename(candidate), candidate.split(path.sep).join("/"))) {
+      if (existsSync(candidate) && isSourceFile(path.basename(candidate))) {
         entrypointFiles.add(candidate);
         return;
       }
@@ -672,10 +667,6 @@ function entrypointCandidates(packageDir, specifier) {
   ].filter((candidate) => isWithinPluginRoot(packageDir, candidate));
 }
 
-function uniquePaths(paths) {
-  return [...new Set(paths)];
-}
-
 function shouldScanBuildArtifacts(fixture, packageInspection) {
   if (fixture.package) {
     return true;
@@ -683,7 +674,7 @@ function shouldScanBuildArtifacts(fixture, packageInspection) {
   return packageInspection.entrypoints.some((entrypoint) => /(^|\/)(?:dist|build)\//.test(entrypoint));
 }
 
-async function listSourceFiles(root, options = {}) {
+async function listSourceFiles(root, options) {
   if (!existsSync(root)) {
     return [];
   }
@@ -696,39 +687,29 @@ async function listSourceFiles(root, options = {}) {
 async function walk(dir, output, options) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const entryPath = path.join(dir, entry.name);
-    const normalized = entryPath.split(path.sep).join("/");
-
     if (entry.isDirectory()) {
-      if (shouldSkipDir(entry.name, normalized, options)) {
-        continue;
+      if (!options.shallowRootOnly && !shouldSkipDir(entry.name, entryPath, options)) {
+        await walk(entryPath, output, options);
       }
-      if (options.shallowRootOnly) {
-        continue;
-      }
-      await walk(entryPath, output, options);
-      continue;
-    }
-
-    if (isSourceFile(entry.name, normalized)) {
+    } else if (isSourceFile(entry.name)) {
       output.push(entryPath);
     }
   }
 }
 
-function shouldSkipDir(name, normalizedPath, options = {}) {
+function shouldSkipDir(name, entryPath, options) {
   return (
     name === "node_modules" ||
-    (!options.includeDist && name === "dist") ||
-    (!options.includeBuild && name === "build") ||
+    (!options.includeBuildArtifacts && (name === "dist" || name === "build")) ||
     name === "coverage" ||
     name === ".git" ||
     name === "test" ||
     name === "tests" ||
-    /\/test-shims\//.test(`${normalizedPath}/`)
+    entryPath.split(path.sep).includes("test-shims")
   );
 }
 
-function isSourceFile(name, normalizedPath) {
+function isSourceFile(name) {
   return (
     /\.(cjs|mjs|js|ts)$/.test(name) &&
     !name.endsWith(".d.ts") &&

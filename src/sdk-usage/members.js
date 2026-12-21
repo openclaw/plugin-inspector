@@ -2,7 +2,7 @@ import ts from "../typescript.cjs";
 import { inType, nameText, referenceKind, walk } from "./syntax.js";
 
 export function collectSdkMembers({ sources, report, provenance }) {
-  const { resolve, select, literal, literals, typeValue } = provenance;
+  const { resolve, select, literals, typeValue } = provenance;
   function record(value, kind, node, classification = inType(node) ? "type" : "runtime") {
     if (value?.kind === "union") { for (const member of value.values) record(member, kind, node, classification); return; }
     if (!["api", "runtime"].includes(value?.kind) || !value.path.length) return;

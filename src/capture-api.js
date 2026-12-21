@@ -1,3 +1,5 @@
+import { summarizeValue } from "./capture-value.js";
+
 export const defaultCaptureApiRegistrarProfiles = {
   registerChannel: {
     returnValue: ({ args }) => channelRegistrationObject(args),
@@ -67,7 +69,7 @@ export function createCaptureApi(options = {}) {
         kind: "hook",
         name,
         handlerType: typeof handler,
-        arguments: summarizeArguments(args),
+        arguments: args.map(summarizeArgument),
       }) - 1;
     if (retainHandlers) {
       retained.push({
@@ -76,14 +78,13 @@ export function createCaptureApi(options = {}) {
         handler,
         captureIndex,
       });
-  }
-  return api;
+    }
+    return api;
   }
 
   const api = new Proxy(
     {
       ...createCaptureContext(options),
-      // Instance signal/disposal are optional host capabilities, not mock lifetimes.
       lifecycle: options.lifecycle ?? {
         registerRuntimeLifecycle(...args) {
           api.registerRuntimeLifecycle(...args);
@@ -115,7 +116,7 @@ export function createCaptureApi(options = {}) {
                 kind: "registration",
                 name: property,
                 known: knownRegistrars.size === 0 ? null : knownRegistrars.has(property),
-                arguments: summarizeArguments(args),
+                arguments: args.map(summarizeArgument),
               }) - 1;
             if (retainHandlers) {
               retained.push({
@@ -487,25 +488,10 @@ function withCallableDefaults(value, callable) {
   };
 }
 
-function summarizeArguments(args) {
-  return args.map((arg) => summarizeValue(arg));
-}
-
-function summarizeValue(value) {
-  if (typeof value === "function") {
-    return { type: "function" };
-  }
-  if (Array.isArray(value)) {
-    return { type: "array", length: value.length };
-  }
-  if (value && typeof value === "object") {
-    return {
-      type: "object",
-      keys: Object.keys(value).sort(),
-      name: objectName(value),
-    };
-  }
-  return { type: typeof value, value };
+function summarizeArgument(value) {
+  const summary = summarizeValue(value);
+  if (summary.keys) summary.name = objectName(value);
+  return summary;
 }
 
 function objectName(value) {

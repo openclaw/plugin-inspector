@@ -828,11 +828,10 @@ Contracts: [Node process counters](https://nodejs.org/api/process.html) and
 
 ## Development
 
-Repository checks are intentionally small and offline:
+Install the locked dependencies and run the offline checks.
 
 ```bash
-npm test
-npm run release:contents
+npm ci
 npm run check
 ```
 
@@ -843,56 +842,19 @@ contents guard shells through `npm pack --dry-run --json` and verifies the npm
 tarball includes package entrypoints, examples, README assets, and no private
 `test/`, `scripts/`, or `.github/` paths.
 
-Useful release-prep commands:
-
-```bash
-npm run release:local
-npm run release:readiness
-npm run release:notes
-npm run release:plan
-npm run release:crabpot -- --crabpot ../crabpot
-```
-
-`release:readiness` proves the local package and verifies Crabpot follow-through.
-It does not publish.
-
-Keep this package dependency-light. Do not add runtime dependencies unless they
-remove real complexity. Default checks must stay offline and credential-free.
-
 ## Release Notes
 
-The package publishes from annotated `v*` tags through GitHub Actions. The
-release workflow runs the test suite, verifies the npm tarball, publishes the
-GitHub release, and publishes the public npm package through npm trusted
-publishing.
-
-Before tagging a release:
-
-1. Move `CHANGELOG.md` `Unreleased` notes into a versioned section.
-2. Update `package.json` to the same version.
-3. Update Crabpot's `pluginInspectorRef` to the release commit.
-4. Run `npm run release:readiness`.
-5. Run the Crabpot plugin-inspector smoke commands printed by
-   `npm run release:crabpot -- --crabpot ../crabpot`.
-
-After npm publish, update Crabpot's package pin and run:
-
-```bash
-npm run release:crabpot -- --crabpot ../crabpot --published
-```
-
-Do not publish npm packages without explicit owner approval.
+Preview pending changes with `npm run release:notes` and `npm run release:plan`.
+The [release guide](https://github.com/openclaw/plugin-inspector/blob/main/docs/releasing.md)
+covers Crabpot verification, the workflow dry run and trusted publishing.
+Get explicit owner approval before tagging or publishing.
 
 ## Contribution Notes
 
-There is no `CONTRIBUTING.md` in this repository. Until one exists, use the repo
-scripts above as the local contract and follow these project rules:
-
-- preserve stable report field names and finding codes;
-- prefer public OpenClaw plugin contracts over core internals;
-- isolate any OpenClaw source parsing behind explicit helpers;
-- keep runtime execution behind `--allow-execute` or
-  `PLUGIN_INSPECTOR_EXECUTE_ISOLATED=1`;
-- when behavior, entrypoints, release metadata, or the npm package version
-  change, update Crabpot's `@openclaw/plugin-inspector` pin/docs/smoke path and
-  run the Crabpot plugin-inspector smoke before calling the work done.
+- Preserve report field names and finding codes.
+- Use public OpenClaw plugin contracts and isolate source parsing in dedicated helpers.
+- Keep default checks offline and credential-free. Require `--allow-execute` or
+  `PLUGIN_INSPECTOR_EXECUTE_ISOLATED=1` for CLI execution.
+- Add runtime dependencies only when they remove substantial complexity.
+- When behavior, entrypoints or release metadata change, verify the Crabpot
+  integration and update its pin and smoke checks as needed.

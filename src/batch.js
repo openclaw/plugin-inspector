@@ -46,7 +46,6 @@ export async function runBatchAnalysis(options = {}) {
           ...options,
           rootDir,
           outDir: reportsRoot,
-          openclawPath: options.openclawPath,
           targetOpenClaw,
         }),
       );
@@ -140,7 +139,7 @@ async function inspectBatchPlugin(pluginRoot, options) {
     const findings = normalizeReportFindings(report);
     return {
       pluginRoot,
-      relativePath: path.relative(options.rootDir ?? process.cwd(), pluginRoot) || ".",
+      relativePath: path.relative(options.rootDir, pluginRoot) || ".",
       status: report.status,
       packageName: packageNameFromReport(report),
       targetOpenClaw: report.targetOpenClaw,
@@ -151,7 +150,7 @@ async function inspectBatchPlugin(pluginRoot, options) {
   } catch (error) {
     return {
       pluginRoot,
-      relativePath: path.relative(options.rootDir ?? process.cwd(), pluginRoot) || ".",
+      relativePath: path.relative(options.rootDir, pluginRoot) || ".",
       status: "error",
       packageName: path.basename(pluginRoot),
       targetOpenClaw: null,

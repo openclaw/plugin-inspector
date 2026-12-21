@@ -14,7 +14,7 @@ const sdkSessionSpecifiers = new Set([
   "openclaw/plugin-sdk/session-transcript-runtime",
 ]);
 
-export const pluginSdkDeprecationRules = [
+const pluginSdkDeprecationRules = [
   {
     code: "sdk-load-session-store",
     symbols: new Set(["loadSessionStore"]),
@@ -52,10 +52,10 @@ export const pluginSdkDeprecationRules = [
   },
 ];
 
-export function inspectSdkDeprecations(text, filePath = "source.js", rules = pluginSdkDeprecationRules) {
+export function inspectSdkDeprecations(text, filePath) {
   const findings = [];
 
-  for (const rule of rules) {
+  for (const rule of pluginSdkDeprecationRules) {
     collectSdkHelperDeprecations(findings, { text, filePath, rule });
   }
 
@@ -64,7 +64,6 @@ export function inspectSdkDeprecations(text, filePath = "source.js", rules = plu
     .map(({ offset, ...finding }) => finding);
 }
 
-/** The positive inventory shares the existing deprecation catalog and stable codes. */
 export function sdkUsageDeprecationCodes(kind, identity) {
   let symbol;
   if (kind === "sdk-export") {
@@ -138,7 +137,6 @@ function collectNamespaceDeprecations(findings, context, regex, surfaceSuffix) {
 function collectMemberCallDeprecations(findings, context, options) {
   for (const symbol of context.rule.symbols) {
     forEachMethodCall(context.text, symbol, (offset) => {
-      // Normalize transparent parentheses and optional-chained member links before matching.
       const receiver = readNormalizedCallReceiver(context.text, offset);
       if (!receiver || !options.receiverMatcher(receiver)) {
         return;

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdir, readdir, realpath, writeFile } from "node:fs/promises";
 import * as nodeModule from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,7 +19,7 @@ const namespaceSdkExports = {
   ],
 };
 
-export const mockSdkSubpathExports = {
+const mockSdkSubpathExports = {
   "plugin-entry": [
     "buildPluginConfigSchema",
     "definePluginEntry",
@@ -244,7 +244,7 @@ export const mockSdkSubpathExports = {
   testing: ["createMockPluginRuntime"],
 };
 
-export const mockSdkExportNames = [
+const mockSdkExportNames = [
   ...new Set([
     "createPlugin",
     "definePlugin",
@@ -1157,7 +1157,7 @@ function createTypeNamespace() {
 `;
 }
 
-function mockSdkSource(exportNames = mockSdkExportNames, options = {}) {
+function mockSdkSource(exportNames, options) {
   const dynamicExportNames = [...exportNames].filter((name) => !mockSdkExportNames.includes(name));
   return `function normalizeEntry(entry) {
   return typeof entry === "function" ? { register: entry } : entry;

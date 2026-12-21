@@ -15,3 +15,13 @@ export function assertRunCount(runs, max) {
 export function sortedMetric(samples, field) {
   return samples.map((sample) => sample[field]).sort((left, right) => left - right);
 }
+
+export function summarizeChecks(checks) {
+  const summary = { checkCount: checks.length, failCount: 0, warnCount: 0, passCount: 0 };
+  for (const { action } of checks) {
+    if (action === "fail") summary.failCount++;
+    if (action === "warn") summary.warnCount++;
+    if (action === "pass") summary.passCount++;
+  }
+  return summary;
+}

@@ -315,12 +315,17 @@ test("a missing explicitly delegated compat registry fails instead of falling ba
   );
 });
 
-test("OpenClaw target parser prefers the refactored manifest types module", async (t) => {
+async function createManifestTarget(t) {
   const rootDir = await createTempDir(t, "plugin-inspector-openclaw-target-");
 
   const targetRoot = path.join(rootDir, "openclaw");
   await mkdir(path.join(targetRoot, "src/plugins/compat"), { recursive: true });
   await writeFile(path.join(targetRoot, "src/plugins/compat/registry.ts"), "export const records = [];\n", "utf8");
+  return { rootDir, targetRoot };
+}
+
+test("OpenClaw target parser prefers the refactored manifest types module", async (t) => {
+  const { rootDir, targetRoot } = await createManifestTarget(t);
   await writeFile(
     path.join(targetRoot, "src/plugins/manifest.ts"),
     `export type PluginManifest = {
@@ -349,11 +354,7 @@ export type PluginManifestContracts = {
 });
 
 test("OpenClaw target parser reads manifest contract keys from the canonical tuple", async (t) => {
-  const rootDir = await createTempDir(t, "plugin-inspector-openclaw-target-");
-
-  const targetRoot = path.join(rootDir, "openclaw");
-  await mkdir(path.join(targetRoot, "src/plugins/compat"), { recursive: true });
-  await writeFile(path.join(targetRoot, "src/plugins/compat/registry.ts"), "export const records = [];\n", "utf8");
+  const { rootDir, targetRoot } = await createManifestTarget(t);
   await writeFile(
     path.join(targetRoot, "src/plugins/manifest-types.ts"),
     `import type { PLUGIN_MANIFEST_CONTRACT_KEYS } from "./manifest-contract-keys.js";
@@ -387,11 +388,7 @@ export type PluginManifestContracts = Partial<
 });
 
 test("OpenClaw target parser ignores transitional manifest types modules without the manifest contract", async (t) => {
-  const rootDir = await createTempDir(t, "plugin-inspector-openclaw-target-");
-
-  const targetRoot = path.join(rootDir, "openclaw");
-  await mkdir(path.join(targetRoot, "src/plugins/compat"), { recursive: true });
-  await writeFile(path.join(targetRoot, "src/plugins/compat/registry.ts"), "export const records = [];\n", "utf8");
+  const { rootDir, targetRoot } = await createManifestTarget(t);
   await writeFile(
     path.join(targetRoot, "src/plugins/manifest-types.ts"),
     `export type PluginConfigUiHint = {

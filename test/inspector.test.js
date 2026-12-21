@@ -786,6 +786,12 @@ test("capture entrypoint can mock OpenClaw plugin SDK imports", async (t) => {
   );
 });
 
+async function assertMockRegistrations(dir, ...names) {
+  const result = await captureEntrypoint("index.mjs", { cwd: dir, pluginRoot: dir, mockSdk: true });
+  assert.equal(result.status, "captured");
+  assert.deepEqual(result.captured.map(({ kind, name }) => [kind, name]), names.map((name) => ["registration", name]));
+}
+
 test("mock capture supports the Lark SDK namespace import used by Feishu", async (t) => {
   const dir = await createTempDir(t, "plugin-inspector-mock-sdk-lark-");
   const entrypoint = path.join(dir, "index.mjs");
@@ -811,14 +817,7 @@ test("mock capture supports the Lark SDK namespace import used by Feishu", async
     "utf8",
   );
 
-  const result = await captureEntrypoint("index.mjs", {
-    cwd: dir,
-    pluginRoot: dir,
-    mockSdk: true,
-  });
-
-  assert.equal(result.status, "captured");
-  assert.deepEqual(result.captured.map((item) => `${item.kind}:${item.name}`), ["registration:registerTool"]);
+  await assertMockRegistrations(dir, "registerTool");
 });
 
 test("mock capture ignores type-only root SDK imports", async (t) => {
@@ -863,14 +862,7 @@ test("mock capture supports unknown runtime root SDK exports", async (t) => {
     "utf8",
   );
 
-  const result = await captureEntrypoint("index.mjs", {
-    cwd: dir,
-    pluginRoot: dir,
-    mockSdk: true,
-  });
-
-  assert.equal(result.status, "captured");
-  assert.deepEqual(result.captured.map((item) => `${item.kind}:${item.name}`), ["registration:registerTool"]);
+  await assertMockRegistrations(dir, "registerTool");
 });
 
 test("mock capture accepts valid output when plugin code dirties process exit code", async (t) => {
@@ -890,16 +882,7 @@ test("mock capture accepts valid output when plugin code dirties process exit co
     "utf8",
   );
 
-  const result = await captureEntrypoint("index.mjs", {
-    cwd: dir,
-    pluginRoot: dir,
-    mockSdk: true,
-  });
-
-  assert.equal(result.status, "captured");
-  assert.deepEqual(result.captured.map((item) => `${item.kind}:${item.name}`), [
-    "registration:registerProvider",
-  ]);
+  await assertMockRegistrations(dir, "registerProvider");
 });
 
 test("mock capture prefers discovered bare mocks over installed dependency exports", async (t) => {
@@ -927,14 +910,7 @@ test("mock capture prefers discovered bare mocks over installed dependency expor
     "utf8",
   );
 
-  const result = await captureEntrypoint("index.mjs", {
-    cwd: dir,
-    pluginRoot: dir,
-    mockSdk: true,
-  });
-
-  assert.equal(result.status, "captured");
-  assert.deepEqual(result.captured.map((item) => `${item.kind}:${item.name}`), ["registration:registerTool"]);
+  await assertMockRegistrations(dir, "registerTool");
 });
 
 test("mock capture expands bundled channel entry registration shells", async (t) => {
@@ -957,17 +933,7 @@ test("mock capture expands bundled channel entry registration shells", async (t)
     "utf8",
   );
 
-  const result = await captureEntrypoint("index.mjs", {
-    cwd: dir,
-    pluginRoot: dir,
-    mockSdk: true,
-  });
-
-  assert.equal(result.status, "captured");
-  assert.deepEqual(result.captured.map((item) => `${item.kind}:${item.name}`), [
-    "registration:registerChannel",
-    "registration:registerTool",
-  ]);
+  await assertMockRegistrations(dir, "registerChannel", "registerTool");
 });
 
 test("mock capture follows bundled channel linked registerFull exports", async (t) => {

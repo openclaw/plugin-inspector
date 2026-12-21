@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseJsonFileText, readJsonFile } from "./json-file.js";
 import { resolveJailedPluginPath } from "./path-utils.js";
 
-export const npmPackagePayloadDir = ".crabpot-package";
+const npmPackagePayloadDir = ".crabpot-package";
 export const defaultPluginRootConfigFiles = ["plugin-inspector.config.json", ".plugin-inspector.json"];
 export const packageJsonConfigKeys = ["pluginInspector", "plugin-inspector"];
 const pluginRootConfig = Symbol("pluginRootConfig");

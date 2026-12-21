@@ -19,6 +19,18 @@ test("capture API records hooks and registrations", () => {
   assert.equal(api.getCapturedContracts()[2].known, false);
 });
 
+test("capture summaries preserve null values and identify named objects", () => {
+  const api = createCaptureApi();
+  api.registerExample(null, { id: "example" }, {}, [1, 2], () => {});
+  assert.deepEqual(api.getCapturedContracts()[0].arguments, [
+    { type: "object", value: null },
+    { type: "object", keys: ["id"], name: "example" },
+    { type: "object", keys: [], name: null },
+    { type: "array", length: 2 },
+    { type: "function" },
+  ]);
+});
+
 test("capture API defaults to known OpenClaw registrar profiles", () => {
   const api = createCaptureApi();
   const provider = api.registerProvider({ id: "openai", label: "OpenAI" });

@@ -3,7 +3,6 @@ export function readFlag(commandArgs, name, expected = "a value") {
   if (index === -1) {
     return null;
   }
-  // Validate repeats too, while preserving the first supplied value's precedence.
   for (let flagIndex = index; flagIndex !== -1; flagIndex = commandArgs.indexOf(name, flagIndex + 1)) {
     const value = commandArgs[flagIndex + 1];
     if (!value || value.startsWith("--")) {
@@ -21,7 +20,7 @@ export function readMockSdkFlag(commandArgs) {
   if (sdk === "real") {
     return false;
   }
-  if (sdk && !["mock", "real"].includes(sdk)) {
+  if (sdk) {
     throw new Error("--sdk must be mock or real");
   }
   if (commandArgs.includes("--mock-sdk")) {
@@ -34,12 +33,9 @@ export function readMockSdkFlag(commandArgs) {
 }
 
 export function findCaptureEntrypoint(commandArgs) {
-  const flagsWithValues = new Set(["--output", "--plugin-root", "--sdk"]);
-  const consumedIndexes = new Set();
-  for (const [index, arg] of commandArgs.entries()) {
-    if (flagsWithValues.has(arg)) {
-      consumedIndexes.add(index + 1);
-    }
-  }
-  return commandArgs.find((arg, index) => !arg.startsWith("-") && !consumedIndexes.has(index)) ?? null;
+  return readFirstPositional(commandArgs, ["--output", "--plugin-root", "--sdk"]) ?? null;
+}
+
+export function readFirstPositional(args, valueFlags) {
+  return args.find((arg, index) => !arg.startsWith("-") && !valueFlags.includes(args[index - 1]));
 }
