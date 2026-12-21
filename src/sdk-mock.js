@@ -240,6 +240,7 @@ const mockSdkSubpathExports = {
     "writeFileFromPathWithinRoot",
   ],
   "media-runtime": ["renderQrTerminal"],
+  "state-paths": ["resolveStateDir"],
   "text-runtime": ["chunkTextForOutbound", "truncateText"],
   testing: ["createMockPluginRuntime"],
 };
@@ -283,7 +284,11 @@ export async function createMockSdkPackage(rootDir, options = {}) {
     ...mockSdkExportNames,
     ...(imports.bySpecifier.get("openclaw/plugin-sdk") ?? []),
   ]);
-  await writeFile(path.join(pluginSdkDir, "index.js"), mockSdkSource(rootExportNames, { singletonModuleUrl }), "utf8");
+  await writeFile(
+    path.join(pluginSdkDir, "index.js"),
+    mockSdkSource(rootExportNames, { singletonModuleUrl, stateDir: path.resolve(rootDir, "state") }),
+    "utf8",
+  );
   for (const [subpath, exportNames] of Object.entries(mockSdkSubpathExports)) {
     const specifier = `openclaw/plugin-sdk/${subpath}`;
     await writeFile(
@@ -1200,6 +1205,10 @@ function createConfigSchema(schema = {}) {
 
 export function definePluginEntry(entry) {
   return normalizeEntry(entry);
+}
+
+export function resolveStateDir() {
+  return ${JSON.stringify(options.stateDir)};
 }
 
 export function defineChannelPluginEntry(entry) {

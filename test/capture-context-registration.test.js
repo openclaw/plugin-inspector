@@ -5,6 +5,36 @@ import path from "node:path";
 import { test } from "node:test";
 import { captureEntrypoint, runEntrypointSyntheticProbes } from "@openclaw/plugin-inspector/advanced";
 
+test("state-path SDK imports resolve inside the disposable capture workspace", async (t) => {
+  const root = await createTempDir(t, "inspector-state-path-registration-");
+  const requestedStateDir = path.join(root, "operator-state");
+  await writeFile(path.join(root, "index.mjs"), `
+import { lstatSync } from "node:fs";
+import path from "node:path";
+import { resolveStateDir } from "openclaw/plugin-sdk/state-paths";
+export default { register(api) {
+  const stateDir = resolveStateDir(process.env);
+  const workerVersion = path.join(stateDir, "codex-runtime", "version");
+  const relative = path.relative(process.cwd(), stateDir);
+  if (!path.isAbsolute(stateDir) || !relative.startsWith("plugin-inspector-mock-sdk-")) {
+    throw new Error("registration did not receive a disposable state path");
+  }
+  if (lstatSync(workerVersion, { throwIfNoEntry: false })) {
+    throw new Error("registration discovered an enrolled worker");
+  }
+  api.registerTool({ name: "fixture-state-path", run() { return stateDir; } });
+} };
+`);
+  const capture = await captureEntrypoint("index.mjs", {
+    cwd: root,
+    pluginRoot: root,
+    mockSdk: true,
+    env: { TMPDIR: root, TMP: root, TEMP: root, OPENCLAW_STATE_DIR: requestedStateDir },
+  });
+  assert.equal(capture.status, "captured");
+  assert.deepEqual(capture.captured.map((entry) => entry.name), ["registerTool"]);
+});
+
 test("child capture and retained callbacks read the explicit config without masking rejections", async (t) => {
   const root = await createTempDir(t, "inspector-config-registration-");
   await writeFile(path.join(root, "index.mjs"), `
