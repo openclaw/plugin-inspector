@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
+
 ## 0.5.1 - 2026-12-21
 
 **Highlights:** Security fixes isolate real-SDK capture in batch checks and keep mock SDK state in a temporary workspace. Missing flag values now stop the CLI before it writes files.
