@@ -1,10 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, open, readFile, readlink, realpath, rename, stat, unlink } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isParentDirectoryRelative } from "./path-utils.js";
 
 export async function readJsonFile(jsonPath) {
-  return JSON.parse(await readFile(jsonPath, "utf8"));
+  return parseJsonFileText(jsonPath, await readFile(jsonPath, "utf8"));
+}
+
+export function parseJsonFileText(jsonPath, text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const displayPath = error instanceof SyntaxError ? displayJsonPath(jsonPath) : null;
+    if (displayPath === null) {
+      throw error;
+    }
+    throw new SyntaxError(`${displayPath}: ${error.message}`, { cause: error });
+  }
+}
+
+function displayJsonPath(jsonPath) {
+  const filePath = jsonPath instanceof URL ? fileURLToPath(jsonPath) : jsonPath;
+  if (typeof filePath !== "string") {
+    return null;
+  }
+  const relativePath = relative(process.cwd(), filePath);
+  return relativePath && !isParentDirectoryRelative(relativePath) && !isAbsolute(relativePath) ? relativePath : filePath;
 }
 
 export async function readOptionalJsonFile(jsonPath) {

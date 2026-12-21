@@ -14,6 +14,8 @@
 
 - `batch` now runs real-SDK runtime capture enabled by plugin config in an owned child, as `check` does, instead of importing plugin code into the batch process, and batch checks forward the capture `signal`, `timeoutMs`, `killGraceMs`, `maxOutputBytes`, `env` and `apiOptions` options to each plugin. Thanks @KrasimirKralev.
 
+- Name the file in JSON syntax errors for `package.json`, `openclaw.plugin.json` and Inspector configs. Thanks @KrasimirKralev.
+
 ## 0.5.0 - 2026-12-05
 
 **Highlights:** Observe inspection phase timings, generate requested CI workflows reliably, and fix archive extraction and PAX parsing security vulnerabilities.

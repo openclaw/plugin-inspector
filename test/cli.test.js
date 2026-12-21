@@ -473,6 +473,26 @@ test("value flags reject a following flag or a missing value before writing", as
   }
 });
 
+test("malformed plugin JSON files are named in the error", async (t) => {
+  const cases = [
+    ["package.json", '{"name":"weather",}', ["check", "--no-openclaw"]],
+    ["package.json", "", ["init", "--dry-run"]],
+    ["openclaw.plugin.json", '{"id":"weather",}', ["config"]],
+    ["openclaw.plugin.json", '{"id":"weather",}', ["init", "--dry-run"]],
+    ["plugin-inspector.config.json", '{"version":1,}', ["ci", "--no-openclaw"]],
+    ["plugin-inspector.config.json", '{"version":1,}', ["report", "--config", "plugin-inspector.config.json"]],
+    ["..options.json", '{"version":1,}', ["report", "--config", "..options.json"]],
+  ];
+  for (const [file, contents, args] of cases) {
+    const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-bad-json-");
+    await writeFile(path.join(rootDir, file), contents, "utf8");
+    await assert.rejects(
+      execFileAsync(process.execPath, [path.resolve("src/cli.js"), ...args], { cwd: rootDir }),
+      (error) => error.code === 1 && error.stderr.startsWith(`${file}: `) && /JSON/.test(error.stderr),
+    );
+  }
+});
+
 test("init command rejects an unknown --package-manager before writing", async (t) => {
   for (const flags of [["--ci"], ["--ci", "--dry-run"], ["--workflow", "ci/inspect.yml"], ["--ci", "--scripts"]]) {
     const rootDir = await createTempDir(t, "plugin-inspector-cli-init-bad-pm-");
