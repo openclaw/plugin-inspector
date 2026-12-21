@@ -71,6 +71,20 @@ installWithHost({ bootstrap(api) { api.${method}({}); } });
   assert.ok(changed.fixtures.every((fixture) => fixture.sdkUsage.entries.every((entry) => entry.kind !== "api-member")), "a later batch must see the changed host contract");
 });
 
+test("published SDK declarations can live in a directory starting with two dots", async (t) => {
+  const root = await createTempDir(t, "sdk-types-");
+  const host = path.join(root, "host");
+  const types = path.join(host, "..types", "example.d.ts");
+  await mkdir(path.dirname(types), { recursive: true });
+  await writeFile(types, "export declare const example: string;");
+  await writeFile(path.join(host, "package.json"), JSON.stringify({
+    exports: { "./plugin-sdk/example": { types: "./..types/example.d.ts" } },
+  }));
+  const entry = { path: path.join(root, "entry.ts"), text: 'import { example } from "openclaw/plugin-sdk/example";' };
+  const { program } = createUsageProgram([entry], host);
+  assert.ok(program.getSourceFiles().some((source) => path.resolve(source.fileName) === types));
+});
+
 test("a missing import in one program does not mask a later plugin input", async (t) => {
   const root = await createTempDir(t, "sdk-resolve-");
   const host = path.join(root, "host");

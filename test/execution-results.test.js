@@ -128,10 +128,11 @@ test("execution results count total-only audit metadata", async (t) => {
 
 test("execution results handle empty result directories", async (t) => {
   const rootDir = await createTempDir(t, "plugin-inspector-results-root-");
-  const resultsDir = path.join(rootDir, ".plugin-inspector", "missing-results");
+  const resultsDir = path.join(rootDir, "..results", "missing-results");
 
   const report = await buildExecutionResultsReport({ rootDir, resultsDir });
 
+  assert.equal(report.resultsDir, "..results/missing-results");
   assert.equal(report.summary.artifactCount, 0);
   assert.equal(report.summary.passCount, 0);
   assert.deepEqual(report.artifacts, []);

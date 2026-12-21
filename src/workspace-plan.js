@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderPaddedMarkdownTable as markdownTable, writeJsonMarkdownArtifacts } from "./artifacts.js";
 import { buildColdImportReadiness } from "./cold-import-readiness.js";
-import { normalizeRepoPath, posixJoin, slugForArtifact } from "./path-utils.js";
+import { isWithinPluginRoot, normalizeRepoPath, posixJoin, slugForArtifact } from "./path-utils.js";
 
 export const defaultWorkspacePlanOptions = {
   captureScript: null,
@@ -418,7 +418,7 @@ function detectPackageManager(rootDir, packageDir, packageJson) {
 function findNearestLockfile(rootDir, packageDir) {
   const candidates = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb"];
   let current = path.resolve(rootDir, packageDir);
-  while (isWithinPath(rootDir, current)) {
+  while (isWithinPluginRoot(rootDir, current)) {
     for (const candidate of candidates) {
       const lockfile = path.join(current, candidate);
       if (existsSync(lockfile)) {
@@ -432,11 +432,6 @@ function findNearestLockfile(rootDir, packageDir) {
     current = parent;
   }
   return null;
-}
-
-function isWithinPath(rootDir, candidatePath) {
-  const relative = path.relative(rootDir, candidatePath);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
 async function readPackageJson(rootDir, packagePath) {

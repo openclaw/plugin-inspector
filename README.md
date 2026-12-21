@@ -171,8 +171,10 @@ Use `plugin-inspector.config.json` for a standalone config file:
 
 Plugin-owned entrypoints, `sourceRoot`, and `openclaw.defaultCheckoutPath` must
 stay inside the plugin root. Absolute paths, UNC shares, and paths that escape
-the root are rejected before filesystem access. An invalid `sourceRoot` stops
-inspection; an invalid checkout setting produces `target-openclaw-rejected`.
+the root are rejected before filesystem access. A name such as `..preview.js`
+is a local filename. Only a full `..` segment refers to the parent directory.
+An invalid `sourceRoot` stops inspection. An invalid checkout setting produces
+`target-openclaw-rejected`.
 Compare against a sibling OpenClaw checkout with `--openclaw ../openclaw` or
 the API's `openclawPath` option. Operator-owned fixture-suite configurations
 retain their existing sibling checkout and source paths.
@@ -541,8 +543,8 @@ Important report sections:
 Default `check`, `ci`, and `batch` reports include both author-facing and
 internal findings. Pass `--author-facing` when producing plugin-author output;
 that filtered view includes only findings with `authorRemediation.summary`.
-Curated fixes include `authorRemediation.docsUrl`; dynamically discovered API
-removals use generic remediation without inventing a documentation URL.
+Curated fixes include `authorRemediation.docsUrl`. For dynamically discovered
+API removals, Markdown shows the guidance and omits the missing link.
 Current author-facing deprecation warnings include deprecated SDK helpers such
 as `loadSessionStore(...)` when a plugin still depends on the legacy whole-store
 session shape.

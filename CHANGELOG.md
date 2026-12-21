@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep local names such as `..preview.js` in SDK inventories, workspace lockfile discovery and relative result paths.
+
+- Omit the documentation link in Markdown when a finding has remediation guidance without a URL.
+
 - Generate CI workflows and examples with Node.js 24.24.0 and update tar to 8.1.12 for OpenClaw package extraction.
 
 - Recognize all OpenClaw hooks when a checkout keeps model hooks in a separate metadata file. Unresolved spreads still produce no hook list.

@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import fs from "node:fs";
-import fsPromises, { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import fsPromises, { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { c as createTar, Header } from "tar";
@@ -271,9 +271,9 @@ test("beta eligibility preserves historical prerelease lower bounds", () => {
   );
 });
 
-test("public CLI reports Honcho memory registrars as errors against the affected exact beta", async (t) => {
+async function inspectHoncho(t, range) {
   const fixture = await createRegistryFixture(t);
-  const pluginRoot = await createHonchoPlugin(t, ">=2026.3.22");
+  const pluginRoot = await createHonchoPlugin(t, range);
   const cliPath = path.resolve("src/cli.js");
 
   await execFileAsync(
@@ -290,6 +290,11 @@ test("public CLI reports Honcho memory registrars as errors against the affected
   );
 
   const report = JSON.parse(await readFile(path.join(pluginRoot, "reports", "plugin-inspector-report.json"), "utf8"));
+  return { pluginRoot, report };
+}
+
+test("public CLI reports Honcho memory registrars as errors against the affected exact beta", async (t) => {
+  const { pluginRoot, report } = await inspectHoncho(t, ">=2026.3.22");
   const finding = report.breakages.find((item) => item.code === "unknown-registration-name");
   const issue = report.issues.find((item) => item.code === "unknown-registration-name");
 
@@ -305,27 +310,15 @@ test("public CLI reports Honcho memory registrars as errors against the affected
   ]);
   assert.match(issue.authorRemediation.summary, /available in the target OpenClaw version/i);
   assert.equal("docsUrl" in issue.authorRemediation, false);
+  for (const name of ["plugin-inspector-report.md", "plugin-inspector-issues.md"]) {
+    const markdown = await readFile(path.join(pluginRoot, "reports", name), "utf8");
+    assert.ok(markdown.includes(issue.authorRemediation.summary), name);
+    assert.doesNotMatch(markdown, /docs: (?:undefined|null)/);
+  }
 });
 
 test("version-derived API removals outside the declared range remain informational", async (t) => {
-  const fixture = await createRegistryFixture(t);
-  const pluginRoot = await createHonchoPlugin(t, "<2026.7.2");
-  const cliPath = path.resolve("src/cli.js");
-
-  await execFileAsync(
-    process.execPath,
-    [cliPath, "inspect", "--plugin-root", pluginRoot, "--out", "reports", "--openclaw-version", affectedBeta],
-    {
-      cwd: pluginRoot,
-      env: {
-        ...process.env,
-        PLUGIN_INSPECTOR_CACHE_DIR: fixture.cacheDir,
-        PLUGIN_INSPECTOR_NPM_REGISTRY: fixture.registryUrl,
-      },
-    },
-  );
-
-  const report = JSON.parse(await readFile(path.join(pluginRoot, "reports", "plugin-inspector-report.json"), "utf8"));
+  const { report } = await inspectHoncho(t, "<2026.7.2");
   const finding = report.suggestions.find((item) => item.code === "unknown-registration-name");
 
   assert.equal(report.status, "pass");
@@ -336,24 +329,7 @@ test("version-derived API removals outside the declared range remain information
 });
 
 test("the affected exact beta remains eligible when the declared range names that prerelease", async (t) => {
-  const fixture = await createRegistryFixture(t);
-  const pluginRoot = await createHonchoPlugin(t, affectedBeta);
-  const cliPath = path.resolve("src/cli.js");
-
-  await execFileAsync(
-    process.execPath,
-    [cliPath, "inspect", "--plugin-root", pluginRoot, "--out", "reports", "--openclaw-version", affectedBeta],
-    {
-      cwd: pluginRoot,
-      env: {
-        ...process.env,
-        PLUGIN_INSPECTOR_CACHE_DIR: fixture.cacheDir,
-        PLUGIN_INSPECTOR_NPM_REGISTRY: fixture.registryUrl,
-      },
-    },
-  );
-
-  const report = JSON.parse(await readFile(path.join(pluginRoot, "reports", "plugin-inspector-report.json"), "utf8"));
+  const { report } = await inspectHoncho(t, affectedBeta);
   const finding = report.breakages.find((item) => item.code === "unknown-registration-name");
 
   assert.equal(report.status, "fail");
@@ -362,24 +338,7 @@ test("the affected exact beta remains eligible when the declared range names tha
 });
 
 test("stable eligibility does not override a range requiring a later prerelease", async (t) => {
-  const fixture = await createRegistryFixture(t);
-  const pluginRoot = await createHonchoPlugin(t, ">=2026.7.2-beta.5 <2026.7.2");
-  const cliPath = path.resolve("src/cli.js");
-
-  await execFileAsync(
-    process.execPath,
-    [cliPath, "inspect", "--plugin-root", pluginRoot, "--out", "reports", "--openclaw-version", affectedBeta],
-    {
-      cwd: pluginRoot,
-      env: {
-        ...process.env,
-        PLUGIN_INSPECTOR_CACHE_DIR: fixture.cacheDir,
-        PLUGIN_INSPECTOR_NPM_REGISTRY: fixture.registryUrl,
-      },
-    },
-  );
-
-  const report = JSON.parse(await readFile(path.join(pluginRoot, "reports", "plugin-inspector-report.json"), "utf8"));
+  const { report } = await inspectHoncho(t, ">=2026.7.2-beta.5 <2026.7.2");
   const finding = report.suggestions.find((item) => item.code === "unknown-registration-name");
 
   assert.equal(report.status, "pass");

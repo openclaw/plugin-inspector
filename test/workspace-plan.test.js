@@ -10,7 +10,7 @@ import {
   validateWorkspacePlan,
 } from "../src/advanced.js";
 
-test("workspace plan maps blocked entrypoints to opt-in install/build/capture steps", async (t) => {
+async function createWorkspace(t, devDependencies) {
   const rootDir = await createTempDir(t, "plugin-inspector-workspace-");
 
   await mkdir(path.join(rootDir, "plugins/fixture"), { recursive: true });
@@ -22,7 +22,7 @@ test("workspace plan maps blocked entrypoints to opt-in install/build/capture st
         packageManager: "npm@10.0.0",
         scripts: { build: "tsup" },
         dependencies: { "left-pad": "^1.3.0", openclaw: "^1.0.0" },
-        devDependencies: { "@openclaw/plugin-sdk": "workspace:*" },
+        devDependencies,
       },
       null,
       2,
@@ -36,7 +36,11 @@ test("workspace plan maps blocked entrypoints to opt-in install/build/capture st
     JSON.stringify({ name: "build-fixture", scripts: { build: "tsup" } }, null, 2),
     "utf8",
   );
+  return rootDir;
+}
 
+test("workspace plan maps blocked entrypoints to opt-in install/build/capture steps", async (t) => {
+  const rootDir = await createWorkspace(t, { "@openclaw/plugin-sdk": "workspace:*" });
   const report = readinessReport();
   const readiness = buildColdImportReadiness({ report, rootDir });
   const plan = await buildWorkspacePlan({
@@ -102,31 +106,7 @@ test("workspace plan maps blocked entrypoints to opt-in install/build/capture st
 });
 
 test("workspace plan defaults point at packaged helper wrappers", async (t) => {
-  const rootDir = await createTempDir(t, "plugin-inspector-workspace-defaults-");
-
-  await mkdir(path.join(rootDir, "plugins/fixture"), { recursive: true });
-  await writeFile(
-    path.join(rootDir, "plugins/fixture/package.json"),
-    JSON.stringify(
-      {
-        name: "fixture",
-        packageManager: "npm@10.0.0",
-        scripts: { build: "tsup" },
-        dependencies: { "left-pad": "^1.3.0", openclaw: "^1.0.0" },
-      },
-      null,
-      2,
-    ),
-    "utf8",
-  );
-  await writeFile(path.join(rootDir, "plugins/fixture/package-lock.json"), "{}\n", "utf8");
-  await mkdir(path.join(rootDir, "plugins/build"), { recursive: true });
-  await writeFile(
-    path.join(rootDir, "plugins/build/package.json"),
-    JSON.stringify({ name: "build-fixture", scripts: { build: "tsup" } }, null, 2),
-    "utf8",
-  );
-
+  const rootDir = await createWorkspace(t);
   const report = readinessReport();
   const readiness = buildColdImportReadiness({ report, rootDir });
   const plan = await buildWorkspacePlan({ report, readiness, rootDir });
@@ -206,6 +186,22 @@ test("workspace plan shell-quotes fixture-controlled command values", async (t) 
   assert.match(commands, /'capture script\.mjs'/);
   assert.match(commands, /'synthetic probe\.mjs'/);
   assert.ok(commands.includes("'./src/weird name'\\''; echo nope.js'"));
+});
+
+test("workspace planning finds a lockfile within a two-dot directory", async (t) => {
+  const rootDir = await createTempDir(t, "workspace-lock-");
+  const report = readinessReport();
+  const [pkg] = report.fixtures[0].packages;
+  report.fixtures[0].packages = [pkg];
+  pkg.path = "..preview/package.json";
+  pkg.openclaw.entrypoints[0].relativePath = "..preview/src/index.ts";
+  await mkdir(path.join(rootDir, "..preview"));
+  await writeFile(path.join(rootDir, pkg.path), "{}");
+  await writeFile(path.join(rootDir, "..preview/yarn.lock"), "");
+  const plan = await buildWorkspacePlan({ report, rootDir });
+  const [entry] = plan.fixtures[0].entrypoints;
+  assert.equal(entry.lockfile, "..preview/yarn.lock");
+  assert.equal(entry.packageManager, "yarn");
 });
 
 test("workspace plan validation keeps execution opt-in and explicit", () => {

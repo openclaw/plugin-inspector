@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { renderPaddedMarkdownTable as markdownTable, writeDefaultReportArtifacts } from "./artifacts.js";
-import { resolveFromRoot, toRepoPath } from "./path-utils.js";
+import { isParentDirectoryRelative, resolveFromRoot, toRepoPath } from "./path-utils.js";
 
 export const defaultExecutionResultsOptions = {
   generatedAt: "deterministic",
@@ -287,7 +287,7 @@ function repoRelative(value, options = {}) {
   const rootDir = path.resolve(options.rootDir ?? process.cwd());
   const absolute = path.resolve(value);
   const relative = path.relative(rootDir, absolute);
-  if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
+  if (!isParentDirectoryRelative(relative) && !path.isAbsolute(relative)) {
     return toRepoPath(relative || ".");
   }
   return toRepoPath(value);
