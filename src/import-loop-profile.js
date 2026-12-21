@@ -1,12 +1,10 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { captureRunnerArgs, withMockSdkWorkspace } from "./capture-child.js";
 import { formatSampledMetric, readBoundedJsonArtifact, renderPaddedMarkdownTable as markdownTable, writeDefaultReportArtifacts } from "./artifacts.js";
 import { resolveFromRoot } from "./path-utils.js";
 import { resolveProcessLimits, runProfiledProcess } from "./process-profile.js";
 import { assertRunCount, percentile, sortedMetric } from "./stats.js";
-
-const defaultRunnerPath = fileURLToPath(new URL("./mock-sdk-capture-runner.js", import.meta.url));
 
 export const defaultImportLoopProfileOptions = {
   entrypoint: "test/fixtures/lazy-import-plugin.mjs",
@@ -247,24 +245,27 @@ async function runCaptureSample(options) {
   await mkdir(path.dirname(outputPath), { recursive: true });
 
   const defaultCapture = typeof options.captureCommand !== "function" && !options.captureScript;
-  const maxOutputBytes = resolveProcessLimits({
-    ...options,
-    env: { ...process.env, ...options.env, ...options.captureEnv },
-  }, "CAPTURE").maxOutputBytes;
+  const captureEnv = { ...process.env, ...options.env, ...options.captureEnv };
+  const maxOutputBytes = resolveProcessLimits({ ...options, env: captureEnv }, "CAPTURE").maxOutputBytes;
   // Only the built-in route owns these sample files. An early process.exit(0)
   // must not turn a previous capture into this run's successful result.
   if (defaultCapture) await rm(outputPath, { force: true });
-  const command = buildCaptureCommand({ ...options, outputPath, maxOutputBytes });
-  const profile = await runProfiledProcess({
-    command: command.command,
-    args: command.args,
-    cwd: command.cwd ?? options.rootDir,
-    env: { ...process.env, ...options.env, ...command.env },
-    timeoutMs: options.timeoutMs,
-    maxOutputBytes: options.maxOutputBytes,
-    killGraceMs: options.killGraceMs,
-    signal: options.signal,
-  });
+  function run(sdk) {
+    const command = buildCaptureCommand({ ...options, outputPath, maxOutputBytes }, sdk);
+    return runProfiledProcess({
+      command: command.command,
+      args: command.args,
+      cwd: command.cwd ?? options.rootDir,
+      env: { ...process.env, ...options.env, ...command.env },
+      timeoutMs: options.timeoutMs,
+      maxOutputBytes: options.maxOutputBytes,
+      killGraceMs: options.killGraceMs,
+      signal: options.signal,
+    });
+  }
+  const profile = defaultCapture
+    ? await withMockSdkWorkspace(options.rootDir, captureEnv, run)
+    : await run();
   let output = null;
   if (profile.exitCode === 0 && !profile.timedOut && !profile.cancelled) {
     if (defaultCapture) {
@@ -403,7 +404,7 @@ function roundNonNegative(value, digits) {
   return Math.max(0, Math.round(value * scale) / scale);
 }
 
-function buildCaptureCommand(options) {
+function buildCaptureCommand(options, sdk) {
   if (typeof options.captureCommand === "function") {
     return options.captureCommand({
       entrypoint: options.entrypoint,
@@ -422,17 +423,13 @@ function buildCaptureCommand(options) {
   }
   return {
     command: process.execPath,
-    args: [
-      "--no-warnings",
-      "--preserve-symlinks",
-      defaultRunnerPath,
-      JSON.stringify({
-        entrypoint: options.entrypoint,
-        cwd: options.rootDir,
-        outputPath: options.outputPath,
-        maxOutputBytes: options.maxOutputBytes,
-      }),
-    ],
+    args: captureRunnerArgs({
+      entrypoint: options.entrypoint,
+      cwd: options.rootDir,
+      outputPath: options.outputPath,
+      maxOutputBytes: options.maxOutputBytes,
+      ...sdk,
+    }),
     cwd: options.rootDir,
     env: { PLUGIN_INSPECTOR_EXECUTE_ISOLATED: "1", ...options.captureEnv },
   };

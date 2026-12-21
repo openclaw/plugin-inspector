@@ -350,7 +350,9 @@ CLI capture, mock-SDK API capture, and import-loop/runtime profiles give each
 child a 30-second budget. Capture reports `capture-timeout`; timed-out profile samples
 always have a nonzero `exitCode`, even if a SIGTERM handler exits zero.
 Pass an `AbortSignal` as `signal` to cancel owned-child work. Cancellation is
-never a successful capture or profile sample.
+never a successful capture or profile sample. The supervising process removes
+temporary mock SDK files after capture, CLI probes and built-in import-loop
+samples, including when it has to terminate the child.
 
 On POSIX, each child owns a separate process group. Completion waits for
 stdout/stderr to close and cleans descendants, including after a successful

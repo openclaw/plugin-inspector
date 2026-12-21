@@ -1,4 +1,5 @@
 import { assertGone, processExists } from "./helpers/process-liveness.js";
+import { isolatedTempEnv } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -6,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { buildImportLoopProfile } from "../src/import-loop-profile.js";
 import { runProfiledProcess } from "../src/process-profile.js";
 import { buildRuntimeProfile } from "../src/runtime-profile.js";
@@ -247,11 +249,14 @@ for (const mode of ["timeout", "cancel", "success"]) {
     const rootDir = await tempDir(t);
     const entrypoint = path.join(rootDir, "index.mjs");
     const pidsFile = path.join(rootDir, "pids");
+    const sdkFile = path.join(rootDir, "sdk-url");
+    const captureEnv = await isolatedTempEnv(t);
     const descendant = "process.on('SIGTERM', () => {}); process.send('ready'); setInterval(() => {}, 1000);";
     await writeFile(entrypoint, `
       import { spawn } from 'node:child_process';
       import { writeFileSync } from 'node:fs';
       export default { async register(api) {
+        writeFileSync(${JSON.stringify(sdkFile)}, import.meta.resolve("openclaw/plugin-sdk"));
         const child = spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
         await new Promise((resolve) => child.once('message', resolve));
         writeFileSync(${JSON.stringify(pidsFile)}, process.pid + ' ' + child.pid);
@@ -269,6 +274,7 @@ for (const mode of ["timeout", "cancel", "success"]) {
       killGraceMs: 75,
       signal: controller.signal,
       env: { PLUGIN_INSPECTOR_CAPTURE_TIMEOUT_MS: "5000" },
+      captureEnv,
     });
     if (mode === "cancel") {
       for (let i = 0; i < 150; i += 1) {
@@ -280,6 +286,9 @@ for (const mode of ["timeout", "cancel", "success"]) {
     const profile = await pending;
     const pids = (await readFile(pidsFile, "utf8")).trim().split(/\s+/).map(Number);
     for (const pid of pids) await assertGone(pid);
+    const sdkUrl = new URL(await readFile(sdkFile, "utf8"));
+    assert.match(path.relative(captureEnv.TMPDIR, fileURLToPath(sdkUrl)), /^plugin-inspector-mock-sdk-/);
+    await assert.rejects(readFile(sdkUrl), { code: "ENOENT" });
     assert.equal(processExists(unrelated.pid), true);
     assert.equal(profile.summary.failCount, mode === "success" ? 0 : 1);
     assert.equal(profile.samples[0].timedOut, mode === "timeout");
@@ -291,6 +300,19 @@ for (const mode of ["timeout", "cancel", "success"]) {
     }
   });
 }
+
+test("import-loop records each failed mock workspace setup as a sample", async (t) => {
+  const rootDir = await tempDir(t);
+  const missing = path.join(rootDir, "missing");
+  const report = await buildImportLoopProfile({
+    rootDir, baseline: false, runs: 2, captureEnv: { TMPDIR: missing, TEMP: missing, TMP: missing },
+  });
+  assert.equal(report.summary.failCount, 2);
+  for (const sample of report.samples) {
+    assert.equal(sample.exitCode, 1);
+    assert.match(sample.processOutput.stderr, /ENOENT.*mkdtemp/);
+  }
+});
 
 test("default import-loop preserves captures over 1 MiB and retained timers", { timeout: 8000 }, async (t) => {
   const rootDir = await tempDir(t);

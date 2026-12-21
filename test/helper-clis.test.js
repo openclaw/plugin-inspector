@@ -1,4 +1,4 @@
-import { createTempDir } from "./helpers/temp-dir.js";
+import { createTempDir, isolatedTempEnv } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -70,7 +70,7 @@ for (const sdk of ["--mock-sdk", "--real-sdk"]) {
         }
       `);
       const output = path.join(dir, "result.json");
-      await assert.rejects(invokeSynthetic(dir, [sdk, "--output", output]), (error) => {
+      await assert.rejects(invokeSynthetic(dir, [sdk, "--output", output], await isolatedTempEnv(t)), (error) => {
         assert.equal(error.killed, false, "the inspector must finish before the test watchdog");
         assert.equal(error.code, 1);
         assert.match(error.stderr, /timed out/);

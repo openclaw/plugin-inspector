@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove temporary mock SDK files when a capture, synthetic CLI probe or import-loop sample times out or is cancelled.
+
 - Keep local names such as `..preview.js` in SDK inventories, workspace lockfile discovery and relative result paths.
 
 - Omit the documentation link in Markdown when a finding has remediation guidance without a URL.

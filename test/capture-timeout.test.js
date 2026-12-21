@@ -1,13 +1,16 @@
 import { assertGone as assertProcessGone } from "./helpers/process-liveness.js";
+import { isolatedTempEnv } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { captureEntrypoint } from "../src/inspector.js";
+import { captureTempDir } from "../src/capture-child.js";
 
 const assertGone = (pid) => assertProcessGone(pid, `owned PID ${pid} survived capture`);
 
@@ -31,6 +34,42 @@ async function fixture(t, source) {
   await writeFile(entrypoint, source);
   return { dir, entrypoint };
 }
+
+test("mock workspaces follow Windows child process environment key precedence", () => {
+  assert.equal(captureTempDir({ Temp: "first", temp: "later", TMP: "fallback" }, "win32"), "first");
+  assert.equal(captureTempDir({ Temp: "later", TEMP: "first" }, "win32"), "first");
+  assert.equal(captureTempDir({ tMp: "scratch" }, "win32"), "scratch");
+  assert.equal(captureTempDir({ SystemRoot: "C:\\Windows" }, "win32"), "C:\\Windows\\temp");
+});
+
+test("mock capture uses the child temp directory and removes its SDK on success", async (t) => {
+  const { dir, entrypoint } = await fixture(t, `
+    import { writeFileSync } from 'node:fs';
+    export function register() {
+      writeFileSync('sdk-url', import.meta.resolve('openclaw/plugin-sdk'));
+    }
+  `);
+  const env = await isolatedTempEnv(t);
+  await captureEntrypoint(entrypoint, { cwd: dir, mockSdk: true, env });
+  const sdkFile = fileURLToPath(await readFile(path.join(dir, "sdk-url"), "utf8"));
+  assert.match(path.relative(env.TMPDIR, sdkFile), /^plugin-inspector-mock-sdk-/);
+});
+
+test("mock capture honors cleared temp overrides", { skip: process.platform === "win32" }, async (t) => {
+  const { dir, entrypoint } = await fixture(t, `
+    import os from 'node:os';
+    import { fileURLToPath } from 'node:url';
+    import path from 'node:path';
+    export function register(api) {
+      const sdk = fileURLToPath(import.meta.resolve('openclaw/plugin-sdk'));
+      api.on(path.relative(os.tmpdir(), sdk), () => {});
+    }
+  `);
+  const result = await captureEntrypoint(entrypoint, {
+    cwd: dir, mockSdk: true, env: { TMPDIR: "", TMP: "", TEMP: "" },
+  });
+  assert.match(result.captured[0].name, /^plugin-inspector-mock-sdk-/);
+});
 
 for (const [name, register] of [
   ["busy loop", "while (true) {}"],
@@ -198,7 +237,7 @@ test("CLI capture uses its environment budget, not the outer watchdog", { timeou
   await assert.rejects(execFileAsync(process.execPath,
     [cliPath, "capture", "index.mjs", "--allow-execute", "--mock-sdk"], {
       cwd: dir,
-      env: { ...process.env, PLUGIN_INSPECTOR_CAPTURE_TIMEOUT_MS: "750" },
+      env: { ...process.env, ...await isolatedTempEnv(t), PLUGIN_INSPECTOR_CAPTURE_TIMEOUT_MS: "750" },
       timeout: 4500,
     }), (error) => {
     assert.equal(error.killed, false);
