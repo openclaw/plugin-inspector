@@ -837,6 +837,13 @@ npm ci
 npm run check
 ```
 
+Use npm 11.19.1 or a later version that supports
+[`min-release-age`](https://docs.npmjs.com/cli/v11/using-npm/config#min-release-age)
+when refreshing the lockfile. The project setting requires newly resolved
+registry versions to be at least seven days old. Verify the resulting lockfile
+with `npm ci`. For an urgent security update, review the exact version and
+integrity and scope any exception to the lockfile update.
+
 `npm run check` runs the Node test suite and the package-contents guard. The
 test runner limits parallel test files to four so process-supervision tests do
 not contend with a machine-wide burst of child processes for their deadlines. The
