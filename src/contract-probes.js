@@ -92,6 +92,11 @@ export const contractProbeRules = {
     contract: "Plugin artwork is a regular PNG file.",
     target: "package-loader",
   },
+  "package-icon-pixel-limit": {
+    id: "package.icon.pixel-limit",
+    contract: "Plugin artwork has at most 4,194,304 total pixels.",
+    target: "package-loader",
+  },
   "package-icon-oversized": {
     id: "package.icon.oversized",
     contract: "Plugin artwork is no larger than 512 KiB.",

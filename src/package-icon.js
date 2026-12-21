@@ -5,6 +5,7 @@ import packlist from "npm-packlist";
 
 const iconPath = "assets/icon.png";
 const maxBytes = 512 * 1024;
+const maxPixels = 2048 * 2048;
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 export async function packageIconIssue(root, files) {
@@ -19,6 +20,9 @@ export async function packageIconIssue(root, files) {
       const bytes = Buffer.alloc(stat.size);
       const { bytesRead } = await handle.read(bytes);
       if (bytesRead !== stat.size || !validPng(bytes)) return "package-icon-invalid";
+      const width = bytes.readUInt32BE(16);
+      const height = bytes.readUInt32BE(20);
+      if (width * height > maxPixels) return "package-icon-pixel-limit";
     } finally {
       await handle.close();
     }

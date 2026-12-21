@@ -21,6 +21,7 @@ const authorFacingKnownIssueCodes = new Set([
   "package-icon-excluded",
   "package-icon-invalid",
   "package-icon-oversized",
+  "package-icon-pixel-limit",
   "package-install-metadata-incomplete",
   "package-json-missing",
   "package-manifest-version-drift",

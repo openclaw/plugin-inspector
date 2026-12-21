@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { access, mkdir, symlink, writeFile } from "node:fs/promises";
-import { crc32 } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { createTempDir } from "./helpers/temp-dir.js";
 import path from "node:path";
 import { test } from "node:test";
@@ -35,6 +35,23 @@ test("authors can fix missing artwork without failing validation", async (t) => 
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
+function monochromePng(width, height) {
+  const chunk = (type, data) => {
+    const bytes = Buffer.alloc(data.length + 12);
+    bytes.writeUInt32BE(data.length);
+    bytes.write(type, 4);
+    data.copy(bytes, 8);
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+    return bytes;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 1;
+  const scanlines = Buffer.alloc((1 + Math.ceil(width / 8)) * height);
+  return Buffer.concat([png.subarray(0, 8), chunk("IHDR", header), chunk("IDAT", deflateSync(scanlines)), chunk("IEND", Buffer.alloc(0))]);
+}
+
 function pngAtLimit() {
   const chunk = Buffer.alloc(512 * 1024 - png.length);
   chunk.writeUInt32BE(chunk.length - 12);
@@ -45,6 +62,8 @@ function pngAtLimit() {
 
 for (const [name, files, bytes, code, fix] of [
   ["exactly 512 KiB", undefined, pngAtLimit()],
+  ["exactly the pixel limit, non-square", undefined, monochromePng(4096, 1024)],
+  ["above the pixel limit, under the byte limit", undefined, monochromePng(4096, 1025), "pixel-limit", /4,194,304 total pixels/],
   ["explicit file", undefined, png],
   ["directory", ["assets"], png],
   ["glob", ["assets/*.png"], png],

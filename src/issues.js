@@ -30,6 +30,7 @@ export const knownIssueCodes = new Set([
   "package-icon-excluded",
   "package-icon-invalid",
   "package-icon-oversized",
+  "package-icon-pixel-limit",
   "package-install-metadata-incomplete",
   "package-json-missing",
   "package-manifest-version-drift",
@@ -325,6 +326,15 @@ export const issueMetadataByCode = {
     title: "Plugin artwork at assets/icon.png is not a valid PNG file",
     authorRemediation: authorRemediation(
       "Replace assets/icon.png with a regular PNG file (square 512×512 recommended), not a link or a renamed image.",
+    ),
+  },
+  "package-icon-pixel-limit": {
+    severity: "P3",
+    owner: "plugin",
+    decision: "plugin-upstream-fix",
+    title: "Plugin artwork at assets/icon.png exceeds ClawHub's pixel limit",
+    authorRemediation: authorRemediation(
+      "Resize assets/icon.png to at most 4,194,304 total pixels (width × height); square 512×512 is recommended.",
     ),
   },
   "package-icon-oversized": {
@@ -720,6 +730,7 @@ function issueClassFor(code, options) {
       "package-icon-excluded",
       "package-icon-invalid",
       "package-icon-oversized",
+      "package-icon-pixel-limit",
       "package-install-metadata-incomplete",
       "reserved-sdk-import",
       "security-manifest-schema-unavailable",
