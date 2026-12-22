@@ -11,6 +11,21 @@ import { setTimeout as delay } from "node:timers/promises";
 const execFileAsync = promisify(execFile);
 const syntheticCli = path.resolve("src/synthetic-probes-cli.js");
 
+test("helper --help exits before executing or editing a workspace", async (t) => {
+  const cwd = await createTempDir(t, "plugin-inspector-helper-help-");
+  const file = path.join(cwd, "package.json");
+  const original = JSON.stringify({ devDependencies: { example: "workspace:*" } });
+  await writeFile(file, original);
+  for (const name of ["prune-workspace-dev-deps", "link-openclaw-workspace", "capture", "synthetic-probes"]) {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [
+      path.resolve("src", `${name}-cli.js`), "--help",
+    ], { cwd });
+    assert.equal(await readFile(file, "utf8"), original);
+    assert.match(stdout, /^Usage:/);
+    assert.equal(stderr, "");
+  }
+});
+
 async function syntheticFixture(t, source) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "plugin-inspector-synthetic-cli-"));
   t.after(async () => {
@@ -386,6 +401,10 @@ test("capture CLIs ignore values consumed by flags when finding entrypoint", asy
 
   assert.equal(JSON.parse(await readFile(helperOut, "utf8")).status, "captured");
   assert.equal(JSON.parse(await readFile(mainOut, "utf8")).status, "captured");
+  const { stdout } = await execFileAsync(process.execPath, [
+    mainCli, "capture", "--root", rootDir, "--allow-execute", "./src/index.js",
+  ], { cwd: rootDir });
+  assert.equal(JSON.parse(stdout).status, "captured");
 });
 
 test("capture CLI does not overwrite an output path when positional entrypoint is missing", async (t) => {

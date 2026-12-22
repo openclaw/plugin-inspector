@@ -4,6 +4,12 @@
 
 - Accept a leading UTF-8 byte order mark in plugin manifests, package metadata and Inspector configs, including during batch discovery. Thanks @KrasimirKralev (#184).
 
+- Reject blank CLI paths and option values before reading a default target or writing reports. `--version` now prints the installed version without running a check.
+
+- Make `--help` on packaged helpers exit before any workspace changes, including removal of workspace development dependencies.
+
+- Respect `capture --root` without mistaking the plugin directory for the entrypoint.
+
 - Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
 
 ## 0.5.1 - 2026-12-21

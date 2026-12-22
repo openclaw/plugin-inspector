@@ -201,6 +201,7 @@ Copy-ready examples live in:
 | Command | Purpose |
 | --- | --- |
 | `plugin-inspector` | Default alias for `check`. |
+| `plugin-inspector --version` | Print the installed package version and exit. |
 | `plugin-inspector check` | Script-friendly plugin-root check. |
 | `plugin-inspector inspect` | Plugin-root check unless `--config` is supplied; with `--config`, runs a fixture report. |
 | `plugin-inspector ci` | Compatibility report plus CI summary, SARIF, and JUnit outputs. |
@@ -231,9 +232,9 @@ Common options:
 | `--junit [path]` | Write JUnit XML from `check` or `inspect`; `ci` enables this by default. |
 | `--no-sarif` / `--no-junit` | Disable default `ci` outputs. |
 
-An option shown with `<path>`, `<dir>` or another `<value>` needs that value: a
-missing or empty value, or another `--flag` in its place, fails before any file
-is written.
+Pass option values as separate arguments. Required values cannot be missing,
+empty, whitespace-only or another `--flag`. Bare `--sarif` and `--junit` use
+their default filenames. An explicitly blank path fails before any file is written.
 
 For `batch`, `--concurrency <n>` must be a finite number (default `4`, rounded
 and clamped to `1`–`32` workers). Invalid or missing values fail before inspection
@@ -242,7 +243,8 @@ or report writes. `--keep-plugin-reports` retains individual reports under
 and names so plugins such as `a/b`, `a-b`, and `a b` cannot overwrite each other's
 reports. If the corpus root is itself a plugin, its reports go in `<out>/plugins/`.
 
-Run the built-in help for the exact CLI surface:
+Run the built-in help for the exact CLI surface. Subcommands and packaged
+workspace helpers also accept `--help` without reading or changing the plugin.
 
 ```bash
 plugin-inspector --help
