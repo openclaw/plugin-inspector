@@ -572,6 +572,40 @@ test("init command can preview generated files", async (t) => {
   });
 });
 
+test("init and config --config read BOM-prefixed plugin JSON like config does", async (t) => {
+  const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-bom-");
+  const cliPath = path.resolve("src/cli.js");
+  for (const file of ["package.json", "openclaw.plugin.json", "plugin-inspector.config.json"]) {
+    const filePath = path.join(rootDir, file);
+    await writeFile(filePath, `\uFEFF${await readFile(filePath, "utf8")}`, "utf8");
+  }
+
+  const { stdout: initStdout } = await execFileAsync(process.execPath, [
+    cliPath,
+    "init",
+    "--plugin-root",
+    rootDir,
+    "--scripts",
+    "--dry-run",
+  ]);
+  const { stdout: configStdout } = await execFileAsync(process.execPath, [
+    cliPath,
+    "config",
+    "--plugin-root",
+    rootDir,
+    "--config",
+    path.join(rootDir, "plugin-inspector.config.json"),
+  ]);
+
+  assert.match(initStdout, /^would write plugin-inspector\.config\.json$/m);
+  assert.match(initStdout, /^would write package\.json$/m);
+  assert.match(configStdout, /Plugin: weather/);
+  const { stdout } = await execFileAsync(process.execPath, [
+    cliPath, "check", "--no-openclaw", "--json",
+  ], { cwd: rootDir });
+  assert.doesNotMatch(stdout, /invalid JSON|invalidManifest|Package metadata could not be parsed/);
+});
+
 test("init command can print a JSON summary", async (t) => {
   const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-init-json-");
   const cliPath = path.resolve("src/cli.js");

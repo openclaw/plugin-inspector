@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { readJsonFile } from "./json-file.js";
 import os from "node:os";
 import path from "node:path";
 import semver from "semver";
@@ -181,7 +182,7 @@ async function preparePackageArchive(resolvedTarget, options) {
 async function isPreparedPackage(packageDir, version) {
   if (!existsSync(path.join(packageDir, "package.json"))) return false;
   try {
-    const packageJson = JSON.parse(await readFile(path.join(packageDir, "package.json"), "utf8"));
+    const packageJson = await readJsonFile(path.join(packageDir, "package.json"));
     return packageJson.name === "openclaw" && packageJson.version === version;
   } catch {
     return false;

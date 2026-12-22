@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { writeJsonFileAtomic } from "./json-file.js";
+import { readJsonFile, writeJsonFileAtomic } from "./json-file.js";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const specifier = process.argv[2];
@@ -14,7 +13,7 @@ export async function linkOpenClawWorkspace(packageJsonPath, specifier) {
     throw new TypeError("link-openclaw-workspace requires a file: dependency specifier");
   }
 
-  const packageJson = JSON.parse(await readFile(packageJsonPath, "utf8"));
+  const packageJson = await readJsonFile(packageJsonPath);
   let linked = false;
   for (const section of ["dependencies", "optionalDependencies"]) {
     if (Object.hasOwn(packageJson[section] ?? {}, "openclaw")) {

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
-import { writeJsonFileAtomic } from "./json-file.js";
+import { readJsonFile, writeJsonFileAtomic } from "./json-file.js";
 import path from "node:path";
 
 const packageJsonPath = path.resolve(process.cwd(), "package.json");
-const packageJson = JSON.parse(await readFile(packageJsonPath, "utf8"));
+const packageJson = await readJsonFile(packageJsonPath);
 let changed = false;
 
 for (const [name, specifier] of Object.entries(packageJson.devDependencies ?? {})) {

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { readJsonFile } from "./json-file.js";
 import os from "node:os";
 import path from "node:path";
 import { renderMarkdownTable, writeJsonMarkdownArtifacts } from "./artifacts.js";
@@ -302,7 +303,7 @@ async function isPluginRoot(dir) {
   const packageJsonPath = path.join(dir, "package.json");
   if (!existsSync(packageJsonPath)) return false;
   try {
-    const packageJson = JSON.parse(await readFile(packageJsonPath, "utf8"));
+    const packageJson = await readJsonFile(packageJsonPath);
     return Boolean(packageJson.openclaw || packageJson.pluginInspector || packageJson["plugin-inspector"]);
   } catch {
     return false;
