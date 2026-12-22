@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFlag, readMockSdkFlag } from "./cli-options.js";
+import { helpRequested, readFirstPositional, readFlag, readMockSdkFlag, readPluginRoot, validateValueFlags } from "./cli-options.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,16 +10,21 @@ import { resolveProcessLimits, startOwnedProcess } from "./process-profile.js";
 const args = process.argv.slice(2);
 
 try {
-  await run(args);
+  if (helpRequested(args)) {
+    console.log("Usage: node synthetic-probes-cli.js --entrypoint <path> [--plugin-root <path>] [--sdk mock|real] [--output <path>]");
+  } else {
+    validateValueFlags(args);
+    await run(args);
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 }
 
 async function run(commandArgs) {
-  const entrypoint = readFlag(commandArgs, "--entrypoint") ?? commandArgs.find((arg) => !arg.startsWith("-"));
+  const entrypoint = readFlag(commandArgs, "--entrypoint") ?? readFirstPositional(commandArgs);
   const outputPath = readFlag(commandArgs, "--output");
-  const pluginRoot = readFlag(commandArgs, "--plugin-root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const includeLifecycle = commandArgs.includes("--include-lifecycle");
   const includeChannelRuntime = commandArgs.includes("--include-channel-runtime");
   const includeProviderCapabilities = commandArgs.includes("--include-provider-capabilities");

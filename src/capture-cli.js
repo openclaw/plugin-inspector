@@ -1,20 +1,25 @@
 #!/usr/bin/env node
-import { readFlag, readMockSdkFlag, findCaptureEntrypoint as findEntrypoint } from "./cli-options.js";
+import { helpRequested, readFirstPositional, readFlag, readMockSdkFlag, readPluginRoot, validateValueFlags } from "./cli-options.js";
 import { captureEntrypoint, writeArtifacts } from "./advanced.js";
 
 const args = process.argv.slice(2);
 
 try {
-  await run(args);
+  if (helpRequested(args)) {
+    console.log("Usage: node capture-cli.js <entrypoint> [--plugin-root <path>] [--sdk mock|real] [--output <path>]");
+  } else {
+    validateValueFlags(args);
+    await run(args);
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 }
 
 async function run(commandArgs) {
-  const entrypoint = findEntrypoint(commandArgs);
+  const entrypoint = readFirstPositional(commandArgs);
   const outputPath = readFlag(commandArgs, "--output");
-  const pluginRoot = readFlag(commandArgs, "--plugin-root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const mockSdk = readMockSdkFlag(commandArgs) ?? true;
 
   if (!entrypoint) {
