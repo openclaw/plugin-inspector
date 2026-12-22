@@ -1,4 +1,5 @@
 import path from "node:path";
+import { parseJsonFileText } from "../json-file.js";
 import { isParentDirectoryRelative } from "../path-utils.js";
 import ts from "../typescript.cjs";
 
@@ -9,7 +10,7 @@ export function pluginEntrypointSources({ root, files, sources, inputKind, repor
   let pkg;
   const source = ts.createSourceFile(metadata.path, metadata.text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSON);
   const unresolved = (reason) => report.unknown(source, reason);
-  try { pkg = JSON.parse(metadata.text); } catch { unresolved("Package metadata could not be parsed"); return []; }
+  try { pkg = parseJsonFileText(metadata.path, metadata.text); } catch { unresolved("Package metadata could not be parsed"); return []; }
   // Published packages may omit their TypeScript source entries. The runtime
   // peer is authoritative when declared; a missing peer must remain unresolved.
   const field = inputKind === "artifact" && pkg.openclaw?.runtimeExtensions !== undefined

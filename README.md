@@ -182,7 +182,8 @@ retain their existing sibling checkout and source paths.
 These are lexical path checks. They do not follow or reject symlinks or Windows
 junctions, and do not sandbox runtime capture.
 
-If a manifest or config contains invalid JSON, the CLI names the file before
+Package metadata, plugin manifests and Inspector configs accept one leading
+UTF-8 byte order mark. If a manifest or config contains invalid JSON, the CLI names the file before
 the parser error. Run this command from the plugin root to check the resolved
 config before wiring CI.
 

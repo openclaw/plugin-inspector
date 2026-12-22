@@ -26,6 +26,21 @@ test("readJsonFile names the file in parse errors and keeps the SyntaxError", as
   });
 });
 
+test("readJsonFile accepts one leading UTF-8 BOM and still rejects two", async (t) => {
+  const rootDir = await createTempDir(t, "plugin-inspector-json-file-bom-");
+  const jsonPath = path.join(rootDir, "openclaw.plugin.json");
+
+  await writeFile(jsonPath, '\uFEFF{"id":"bom"}', "utf8");
+  assert.deepEqual(await readJsonFile(jsonPath), { id: "bom" });
+
+  await writeFile(jsonPath, '\uFEFF\uFEFF{"id":"bom"}', "utf8");
+  await assert.rejects(readJsonFile(jsonPath), (error) => {
+    assert.ok(error instanceof SyntaxError);
+    assert.ok(error.message.endsWith(`openclaw.plugin.json: ${error.cause.message}`), error.message);
+    return true;
+  });
+});
+
 test("writeJsonFileAtomic writes formatted JSON with trailing newline", async (t) => {
   const rootDir = await createTempDir(t, "plugin-inspector-json-file-");
   const jsonPath = path.join(rootDir, "package.json");

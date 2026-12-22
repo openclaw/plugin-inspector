@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readJsonFile } from "./json-file.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderPaddedMarkdownTable as markdownTable, writeJsonMarkdownArtifacts } from "./artifacts.js";
@@ -435,7 +435,7 @@ function findNearestLockfile(rootDir, packageDir) {
 }
 
 async function readPackageJson(rootDir, packagePath) {
-  return JSON.parse(await readFile(path.join(rootDir, ...normalizeRepoPath(packagePath).split("/")), "utf8"));
+  return readJsonFile(path.join(rootDir, ...normalizeRepoPath(packagePath).split("/")));
 }
 
 function installCommand(packageManager) {

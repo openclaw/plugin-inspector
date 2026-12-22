@@ -2,6 +2,7 @@ import { listDeclarationFiles } from "./declaration-files.js";
 import { dedupeBy, unique } from "./collections.js";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
+import { readJsonFile } from "./json-file.js";
 import path from "node:path";
 import { resolveJailedPluginPath } from "./path-utils.js";
 import { readCompatRegistryRecords } from "./compat-registry.js";
@@ -106,11 +107,11 @@ export async function readOpenClawTargetSurface(options = {}) {
     ? parseCapturedRegistrars(await readFile(capturedRegistrationPath, "utf8"))
     : [];
   const sdkExports = existsSync(packagePath)
-    ? parsePluginSdkExports(JSON.parse(await readFile(packagePath, "utf8")))
+    ? parsePluginSdkExports(await readJsonFile(packagePath))
     : [];
   const privateLocalSdkExports = existsSync(privateLocalSdkSubpathsPath)
     ? parsePluginSdkSubpathSpecifiers(
-        JSON.parse(await readFile(privateLocalSdkSubpathsPath, "utf8")),
+        await readJsonFile(privateLocalSdkSubpathsPath),
       )
     : [];
   const pluginSdkEntrypointsSource = existsSync(pluginSdkEntrypointsPath)
@@ -448,7 +449,7 @@ function findTargetCheckout(rootDir, requestedPaths) {
 
 async function readPackedOpenClawTargetSurface({ rootDir, requestedPaths, requestedPath, resolvedPath }) {
   const packagePath = path.join(resolvedPath, "package.json");
-  const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
+  const packageJson = await readJsonFile(packagePath);
   if (packageJson.name !== "openclaw") {
     return emptyTargetSurface({ configuredPath: requestedPath, searchedPaths: requestedPaths, status: "missing" });
   }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept a leading UTF-8 byte order mark in plugin manifests, package metadata and Inspector configs, including during batch discovery. Thanks @KrasimirKralev (#184).
+
 - Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
 
 ## 0.5.1 - 2026-12-21

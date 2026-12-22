@@ -11,7 +11,7 @@ export async function readJsonFile(jsonPath) {
 
 export function parseJsonFileText(jsonPath, text) {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
   } catch (error) {
     const displayPath = error instanceof SyntaxError ? displayJsonPath(jsonPath) : null;
     if (displayPath === null) {

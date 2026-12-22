@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { parseJsonFileText } from "./json-file.js";
 
 export async function captureApiOptionsForPlugin(apiOptions = {}, options = {}) {
   if (apiOptions.pluginConfig !== undefined || !options.pluginRoot) {
@@ -24,7 +25,7 @@ async function readSamplePluginConfig(pluginRoot, signal) {
   }
   let manifest;
   try {
-    manifest = JSON.parse(text);
+    manifest = parseJsonFileText("openclaw.plugin.json", text);
   } catch {
     return undefined;
   }
