@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation.
+
 ## 0.5.2 - 2026-12-22
 
 **Highlights:** Running `prune-workspace-dev-deps-cli.js --help` used to remove `workspace:` development dependencies from the workspace’s `package.json`. Help is now read-only. Inspector also reads plugin metadata with a leading UTF-8 byte order mark.

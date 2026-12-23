@@ -77,6 +77,31 @@ export const contractProbeRules = {
     contract: "OpenClaw package entrypoints resolve to files in the published or built plugin package.",
     target: "package-loader",
   },
+  "package-icon-missing": {
+    id: "package.icon.missing",
+    contract: "Plugin packages provide artwork at assets/icon.png.",
+    target: "package-loader",
+  },
+  "package-icon-excluded": {
+    id: "package.icon.excluded",
+    contract: "The npm artifact includes assets/icon.png.",
+    target: "package-loader",
+  },
+  "package-icon-invalid": {
+    id: "package.icon.invalid",
+    contract: "Plugin artwork is a regular PNG file.",
+    target: "package-loader",
+  },
+  "package-icon-pixel-limit": {
+    id: "package.icon.pixel-limit",
+    contract: "Plugin artwork has at most 4,194,304 total pixels.",
+    target: "package-loader",
+  },
+  "package-icon-oversized": {
+    id: "package.icon.oversized",
+    contract: "Plugin artwork is no larger than 512 KiB.",
+    target: "package-loader",
+  },
   "package-install-metadata-incomplete": {
     id: "package.metadata.install-release",
     contract: "Release publishing metadata declares canonical ClawHub and npm install specs.",

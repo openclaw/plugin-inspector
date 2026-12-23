@@ -315,6 +315,7 @@ test("public CLI reports Honcho memory registrars as errors against the affected
   const issue = report.issues.find((item) => item.code === "unknown-registration-name");
 
   assert.equal(report.status, "fail");
+  assert.ok(report.warnings.some((warning) => warning.code === "package-icon-missing"));
   assert.equal(report.targetOpenClaw.requestedVersion, affectedBeta);
   assert.equal(report.targetOpenClaw.version, affectedBeta);
   assert.equal(report.targetOpenClaw.eligibilityVersion, "2026.7.2");
