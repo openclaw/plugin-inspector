@@ -1,6 +1,7 @@
 import { lineForOffset } from "./source-text.js";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
+import { readJsonFile } from "./json-file.js";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createCaptureApi } from "./capture-api.js";
@@ -576,7 +577,7 @@ async function readManifestContracts(config, checkoutPath, sourceRoot) {
     const relativePath = path.relative(config.rootDir ?? process.cwd(), manifestFile);
     files.push(relativePath);
     try {
-      const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+      const manifest = await readJsonFile(manifestFile);
       for (const key of Object.keys(manifest.contracts ?? {})) {
         contracts.add(key);
       }
@@ -606,7 +607,7 @@ async function readPackageMetadata(config, checkoutPath, sourceRoot) {
     const relativePath = path.relative(config.rootDir ?? process.cwd(), packageFile);
     files.push(relativePath);
     try {
-      const packageJson = JSON.parse(await readFile(packageFile, "utf8"));
+      const packageJson = await readJsonFile(packageFile);
       const packageDir = path.dirname(packageFile);
       collectEntrypoint(entrypoints, entrypointFiles, packageDir, packageJson.main);
       collectEntrypoint(entrypoints, entrypointFiles, packageDir, packageJson.module);

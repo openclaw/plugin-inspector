@@ -22,6 +22,13 @@ async function createPlugin(rootDir, relativePath, id) {
   await writeFile(path.join(pluginRoot, "openclaw.plugin.json"), JSON.stringify({ id }));
 }
 
+test("batch discovers plugins declared only in BOM-prefixed package metadata", async (t) => {
+  const rootDir = await createCorpus(t);
+  await writeFile(path.join(rootDir, "package.json"), '\uFEFF{"name":"fixture","openclaw":{}}');
+  const { report } = await batch.run({ rootDir, openclawPath: false });
+  assert.equal(report.summary.pluginCount, 1);
+});
+
 test("batch rejects non-finite concurrency before writing a misleading empty report", async (t) => {
   const rootDir = await createCorpus(t);
   await createPlugin(rootDir, "plugin", "example");

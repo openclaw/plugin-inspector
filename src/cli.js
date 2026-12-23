@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { findCaptureEntrypoint, readFirstPositional, readFlag, readMockSdkFlag } from "./cli-options.js";
+import { helpRequested, readFirstPositional, readFlag, readMockSdkFlag, readPluginRoot, validateValueFlags } from "./cli-options.js";
+import packageJson from "../package.json" with { type: "json" };
 import path from "node:path";
 import {
   loadPluginConfig,
@@ -30,8 +31,12 @@ const command = args[0]?.startsWith("-") ? "check" : (args[0] ?? "check");
 const commandArgs = args[0]?.startsWith("-") ? args : args.slice(1);
 
 try {
-  if (args.includes("--help") || args.includes("-h")) {
+  const help = helpRequested(args);
+  if (!help) validateValueFlags(commandArgs);
+  if (help) {
     printHelp();
+  } else if (args[0] === "--version") {
+    console.log(packageJson.version);
   } else if (command === "check") {
     await runCheck(commandArgs);
   } else if (command === "init") {
@@ -59,12 +64,12 @@ try {
 }
 
 async function runBatch(commandArgs) {
-  const inputDir = readFirstPositional(commandArgs, ["--out", "--openclaw", "--openclaw-version", "--concurrency"]);
+  const inputDir = readFirstPositional(commandArgs);
   const outDir = readFlag(commandArgs, "--out") ?? "reports";
   const openclawPath = readOpenClawPath(commandArgs);
   const openclawVersion = readOpenClawVersion(commandArgs);
   const concurrency = commandArgs.includes("--concurrency")
-    ? Number(readFlag(commandArgs, "--concurrency", "a finite number"))
+    ? Number(readFlag(commandArgs, "--concurrency"))
     : 4;
   const json = commandArgs.includes("--json");
   const check = commandArgs.includes("--check");
@@ -149,7 +154,7 @@ async function runCheck(commandArgs, options = {}) {
 async function runInit(commandArgs) {
   const pluginRoot = readPluginRoot(commandArgs);
   const configPath = readFlag(commandArgs, "--config") ?? undefined;
-  const workflowPath = readFlag(commandArgs, "--workflow", "a path") ?? undefined;
+  const workflowPath = readFlag(commandArgs, "--workflow") ?? undefined;
   const workflowRequested = workflowPath !== undefined;
   const packageManager = readFlag(commandArgs, "--package-manager") ?? undefined;
   const result = await writePluginInspectorInit({
@@ -262,9 +267,9 @@ async function runCiCompatibilityReport(options) {
 }
 
 async function runCapture(commandArgs) {
-  const entrypoint = findCaptureEntrypoint(commandArgs);
+  const entrypoint = readFirstPositional(commandArgs);
   const outputPath = readFlag(commandArgs, "--output");
-  const pluginRoot = readFlag(commandArgs, "--plugin-root");
+  const pluginRoot = readPluginRoot(commandArgs);
   const mockSdk = readMockSdkFlag(commandArgs) ?? true;
   const allowExecution = commandArgs.includes("--allow-execute");
   if (!entrypoint) {
@@ -283,24 +288,13 @@ async function runCapture(commandArgs) {
   }
 }
 
-function readPluginRoot(commandArgs) {
-  const pluginRoot = readFlag(commandArgs, "--plugin-root");
-  const root = readFlag(commandArgs, "--root");
-  return pluginRoot ?? root;
-}
-
 function readOpenClawPath(commandArgs) {
   const openclawPath = readFlag(commandArgs, "--openclaw");
   return commandArgs.includes("--no-openclaw") ? false : openclawPath;
 }
 
 function readOpenClawVersion(commandArgs) {
-  const index = commandArgs.indexOf("--openclaw-version");
-  if (index === -1) return null;
-  const version = commandArgs[index + 1];
-  if (!version || version.startsWith("-")) {
-    throw new Error("--openclaw-version requires a value");
-  }
+  const version = readFlag(commandArgs, "--openclaw-version");
   if (version && (commandArgs.includes("--no-openclaw") || commandArgs.includes("--openclaw"))) {
     throw new Error("--openclaw-version cannot be combined with --openclaw or --no-openclaw");
   }
@@ -401,6 +395,7 @@ function printHelp() {
 
 Usage:
   plugin-inspector
+  plugin-inspector --version
   plugin-inspector check [--plugin-root <path>] [--config <path>] [--out <dir>] [--openclaw <path> | --openclaw-version latest|beta|<exact> | --no-openclaw] [--runtime] [--mock-sdk|--real-sdk] [--allow-execute] [--author-facing] [--json]
   plugin-inspector config [--plugin-root <path>] [--config <path>] [--json]
   plugin-inspector init [--plugin-root <path>] [--config <path>] [--ci] [--workflow <path>] [--scripts] [--package-manager npm|pnpm|yarn|bun] [--dry-run] [--json] [--force]

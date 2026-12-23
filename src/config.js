@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parseJsonFileText, readJsonFile } from "./json-file.js";
+import { readOptionalJsonFile as readJsonIfExists, readJsonFile } from "./json-file.js";
 import { resolveJailedPluginPath } from "./path-utils.js";
 
 const npmPackagePayloadDir = ".crabpot-package";
@@ -206,14 +205,6 @@ function packageJsonConfig(packageJson) {
     };
   }
   return { config: null, configPath: null };
-}
-
-async function readJsonIfExists(filePath) {
-  if (!existsSync(filePath)) {
-    return null;
-  }
-  const contents = await readFile(filePath, "utf8");
-  return parseJsonFileText(filePath, contents.startsWith("\uFEFF") ? contents.slice(1) : contents);
 }
 
 export function packageId(packageName) {

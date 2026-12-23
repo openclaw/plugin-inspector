@@ -2,9 +2,23 @@
 
 ## Unreleased
 
+- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation.
+
+## 0.5.2 - 2026-12-22
+
+**Highlights:** Running `prune-workspace-dev-deps-cli.js --help` used to remove `workspace:` development dependencies from the workspace’s `package.json`. Help is now read-only. Inspector also reads plugin metadata with a leading UTF-8 byte order mark.
+
+- Make `--help` on packaged helpers exit before any workspace changes, including removal of workspace development dependencies.
+
+- Accept a leading UTF-8 byte order mark in plugin manifests, package metadata and Inspector configs, including during batch discovery. Thanks @KrasimirKralev (#184).
+
+- Reject blank CLI paths and option values before reading a default target or writing reports. `--version` now prints the installed version without running a check.
+
+- Respect `capture --root` without mistaking the plugin directory for the entrypoint.
+
 - Development: use the tiny AWS Crabbox class and automatic root disk sizing for routine checks.
 
-- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation.
+[npm](https://www.npmjs.com/package/@openclaw/plugin-inspector/v/0.5.2) · [Tarball](https://registry.npmjs.org/@openclaw/plugin-inspector/-/plugin-inspector-0.5.2.tgz) · [Integrity](https://registry.npmjs.org/@openclaw%2fplugin-inspector/0.5.2) · [Release checks](https://github.com/openclaw/plugin-inspector/actions/workflows/release.yml?query=branch%3Av0.5.2)
 
 ## 0.5.1 - 2026-12-21
 

@@ -11,6 +11,23 @@ import { test } from "node:test";
 
 const execFileAsync = promisify(execFile);
 
+test("version and subcommand help never run a check or write files", async (t) => {
+  const cwd = await createTempDir(t, "plugin-inspector-cli-info-");
+  const cli = path.resolve("src/cli.js");
+  const { version } = JSON.parse(await readFile("package.json", "utf8"));
+  const result = await execFileAsync(process.execPath, [cli, "--version"], { cwd });
+  assert.equal(result.stdout.trim(), version);
+  assert.equal(result.stderr, "");
+  const help = await execFileAsync(process.execPath, [cli, "--help"], { cwd });
+  assert.match(help.stdout, /Usage:/);
+  for (const command of ["check", "inspect", "report", "ci", "batch", "config", "init", "capture"]) {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [cli, command, "--help"], { cwd });
+    assert.equal(stdout, help.stdout);
+    assert.equal(stderr, "");
+  }
+  assert.deepEqual(await readdir(cwd), []);
+});
+
 test("check command runs from a plugin root without fixture config", async (t) => {
   const rootDir = await createWeatherPlugin(t, "plugin-inspector-cli-root-");
 
@@ -435,6 +452,19 @@ test("init command --workflow rejects missing destinations before writing", asyn
 
 test("value flags reject a following flag or a missing value before writing", async (t) => {
   const cases = [
+    ["cli.js", ["config", "--root= "], /--root requires a value/],
+    ["cli.js", ["init", "--plugin-root", " \t"], /--plugin-root requires a value/],
+    ["cli.js", ["inspect", "--config", "fixture.json", "--root", ""], /--root requires a value/],
+    ["cli.js", ["report", "--config", " "], /--config requires a value/],
+    ["cli.js", ["batch", ".", "--concurrency", " "], /--concurrency requires a finite number/],
+    ["cli.js", ["check", "--out", "reports", "--out", " "], /--out requires a value/],
+    ["cli.js", ["check", "--openclaw-version", "beta", "--openclaw-version", ""], /--openclaw-version requires a value/],
+    ["cli.js", ["ci", "--sarif", ""], /--sarif requires a non-blank path/],
+    ["cli.js", ["ci", "--junit", "file.xml", "--junit", " "], /--junit requires a non-blank path/],
+    ["cli.js", ["capture", " "], /capture requires an entrypoint path/],
+    ["cli.js", ["batch", " "], /batch requires a folder/],
+    ["capture-cli.js", ["entry.js", "--output", " "], /--output requires a value/],
+    ["synthetic-probes-cli.js", ["--entrypoint", " "], /--entrypoint requires a value/],
     ["cli.js", ["check", "--plugin-root", ".", "--out", "--no-openclaw"], /--out requires a value/],
     ["cli.js", ["check", "--plugin-root", ".", "--no-openclaw", "--out"], /--out requires a value/],
     ["cli.js", ["check", "--plugin-root", ".", "--no-openclaw", "--out", ""], /--out requires a value/],
@@ -570,6 +600,40 @@ test("init command can preview generated files", async (t) => {
   await assert.rejects(readFile(path.join(rootDir, ".github", "workflows", "plugin-inspector.yml"), "utf8"), {
     code: "ENOENT",
   });
+});
+
+test("init and config --config read BOM-prefixed plugin JSON like config does", async (t) => {
+  const rootDir = await createCliPluginRoot(t, "plugin-inspector-cli-bom-");
+  const cliPath = path.resolve("src/cli.js");
+  for (const file of ["package.json", "openclaw.plugin.json", "plugin-inspector.config.json"]) {
+    const filePath = path.join(rootDir, file);
+    await writeFile(filePath, `\uFEFF${await readFile(filePath, "utf8")}`, "utf8");
+  }
+
+  const { stdout: initStdout } = await execFileAsync(process.execPath, [
+    cliPath,
+    "init",
+    "--plugin-root",
+    rootDir,
+    "--scripts",
+    "--dry-run",
+  ]);
+  const { stdout: configStdout } = await execFileAsync(process.execPath, [
+    cliPath,
+    "config",
+    "--plugin-root",
+    rootDir,
+    "--config",
+    path.join(rootDir, "plugin-inspector.config.json"),
+  ]);
+
+  assert.match(initStdout, /^would write plugin-inspector\.config\.json$/m);
+  assert.match(initStdout, /^would write package\.json$/m);
+  assert.match(configStdout, /Plugin: weather/);
+  const { stdout } = await execFileAsync(process.execPath, [
+    cliPath, "check", "--no-openclaw", "--json",
+  ], { cwd: rootDir });
+  assert.doesNotMatch(stdout, /invalid JSON|invalidManifest|Package metadata could not be parsed/);
 });
 
 test("init command can print a JSON summary", async (t) => {
