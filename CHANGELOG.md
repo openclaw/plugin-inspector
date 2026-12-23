@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation.
+## 0.5.3 - 2026-12-23
+
+- Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation. (#189)
+
+[npm](https://www.npmjs.com/package/@openclaw/plugin-inspector/v/0.5.3) · [Tarball](https://registry.npmjs.org/@openclaw/plugin-inspector/-/plugin-inspector-0.5.3.tgz) · [Integrity](https://registry.npmjs.org/@openclaw%2fplugin-inspector/0.5.3) · [Release checks](https://github.com/openclaw/plugin-inspector/actions/workflows/release.yml?query=branch%3Av0.5.3)
 
 ## 0.5.2 - 2026-12-22
 
