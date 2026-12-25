@@ -80,5 +80,12 @@
     "semver": "^7.8.6",
     "tar": "^8.1.12",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "npm-packlist": {
+      "ignore-walk": {
+        "minimatch": "11.0.18"
+      }
+    }
   }
 }

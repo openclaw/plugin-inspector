@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use a patched minimatch in repository installs for the package icon checks.
+
 - Update Release Drafter to v8.0.0 and pin the action to its release commit.
 
 - Wait seven days before Dependabot proposes routine npm and GitHub Actions updates.
