@@ -82,10 +82,8 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "npm-packlist": {
-      "ignore-walk": {
-        "minimatch": "11.0.18"
-      }
+    "ignore-walk": {
+      "minimatch": "11.0.18"
     }
   }
 }
