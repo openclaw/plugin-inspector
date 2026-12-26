@@ -4,7 +4,7 @@ import { analyze } from "eslint-scope";
 import { plainJavaScriptTokens } from "./plain-javascript.js";
 import { analyzeScopeFacts, UnsupportedScope } from "./scope-facts.js";
 
-const literalModuleImport = /(?<![$\w.])(?<kind>[$A-Z_a-z][$\w]*)\s*\(\s*(?<quote>["'`])(?<specifier>[^"'`\\\r\n]+)\k<quote>/dg;
+const literalModuleImport = /(?<kind>(?<![$\w.])[$A-Z_a-z][$\w]*|\))\s*\(\s*(?<quote>["'`])(?<specifier>[^"'`\\\r\n]+)\k<quote>/dg;
 
 let typeScript;
 // A tree parsed by isPlainJavaScript, until analyzeRuntimeText takes it.
@@ -188,14 +188,17 @@ export function collectRuntimeModuleImports(text, { includeStaticNamespaces = fa
       }
     }
     const source = node.type === "ImportExpression" ? node.source
-      : node.type === "CallExpression" && node.callee.type === "Identifier"
-        && ((node.callee.name === "require" && !lexicalReferences.has(node.callee)) || requireReferences.has(node.callee))
-        && node.arguments.length === 1 ? node.arguments[0] : null;
+      : node.type === "CallExpression" && node.arguments.length === 1
+        && (requireReferences.has(node.callee)
+          || (node.callee.type === "Identifier" && node.callee.name === "require" && !lexicalReferences.has(node.callee)))
+        ? node.arguments[0] : null;
     const specifier = source?.type === "Literal" ? source.value
       : source?.type === "TemplateLiteral" && source.expressions.length === 0 ? source.quasis[0].value.cooked : null;
     const candidate = byMarker.get(specifier);
     if (!candidate) continue;
-    const entry = node.type === "CallExpression" ? { ...candidate, kind: "require" } : candidate;
+    const entry = node.type === "CallExpression"
+      ? { ...candidate, kind: "require", index: candidate.kind === ")" ? sourceOffset(node.start) : candidate.index }
+      : candidate;
     const names = new Set();
     result.push({ ...entry, names });
     const access = parents.get(node);
@@ -333,6 +336,10 @@ function analyzeRuntimeText(runtimeText) {
         const call = parents.get(factory);
         if (!reference.isStatic() || call?.type !== "CallExpression" || call.callee !== factory || call.arguments.length !== 1) continue;
         const owner = parents.get(call);
+        if (owner?.type === "CallExpression" && owner.callee === call) {
+          requireReferences.add(call);
+          continue;
+        }
         if (owner?.type !== "VariableDeclarator" || owner.init !== call || owner.id.type !== "Identifier") continue;
         const handle = scopes.getDeclaredVariables(owner).find((value) => value.identifiers.includes(owner.id));
         if (!handle || handle.defs.length !== 1 || handle.references.some((value) => value.isWrite() && !value.init)) continue;
