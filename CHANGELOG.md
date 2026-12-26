@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ship a patched minimatch with npm package inspection while retaining Node 22 support.
+
 - Capture SDK imports from inline Node createRequire calls in bundled plugins.
 
 - Update Release Drafter to v8.0.0 and pin the action to its release commit.
