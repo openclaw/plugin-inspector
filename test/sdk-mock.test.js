@@ -44,6 +44,8 @@ for (const rejected of [false, true]) {
       'const require_ = nodeCreateRequire(import.meta.url);',
       'const { isRecord } = require_("openclaw/plugin-sdk/alias-registration-proof");',
       'if (!isRecord({}) || isRecord([])) throw new Error("registration SDK contract missing");',
+      'const { isRecord: inlineIsRecord } = nodeCreateRequire(import.meta.url)("openclaw/plugin-sdk/inline-registration-proof");',
+      'if (!inlineIsRecord({}) || inlineIsRecord([])) throw new Error("inline registration SDK contract missing");',
       '}',
       'let registered = false;',
       'export default { register(api) {',
@@ -64,7 +66,8 @@ for (const rejected of [false, true]) {
     await writeFile(path.join(root, "index.mjs"), source);
     assert.deepEqual(inspectSourceText(source, "index.mjs").sdkImports.map(({ specifier, line }) => [specifier, line]), [
       ["openclaw/plugin-sdk/alias-registration-proof", 4],
-      ["openclaw/plugin-sdk/alias-retained-proof", 13],
+      ["openclaw/plugin-sdk/inline-registration-proof", 6],
+      ["openclaw/plugin-sdk/alias-retained-proof", 15],
     ]);
     const options = { cwd: root, pluginRoot: root, mockSdk: true };
     assert.equal((await captureEntrypoint("index.mjs", options)).status, "captured");

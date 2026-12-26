@@ -159,6 +159,21 @@ test("Node createRequire handles retain literal SDK calls and original source po
   ]);
 });
 
+test("inline Node createRequire calls retain SDK imports, members and source offsets", () => {
+  const source = [
+    'import { createRequire as make } from "node:module";',
+    'const { buildSchema } = make(import.meta.url)("openclaw/plugin-sdk/inline");',
+    'function shadow(make) { return make(import.meta.url)("openclaw/plugin-sdk/shadowed"); }',
+    'other(import.meta.url)("openclaw/plugin-sdk/unrelated");',
+  ].join("\n");
+  const imports = collectRuntimeModuleImports(source);
+  assert.deepEqual(imports.map(({ specifier, kind, names }) => [specifier, kind, [...names]]), [
+    ["openclaw/plugin-sdk/inline", "require", ["buildSchema"]],
+  ]);
+  assert.equal(imports[0].index, source.indexOf('make(import.meta.url)("'));
+  assert.equal(imports[0].specifierStart, source.indexOf("openclaw/plugin-sdk/inline"));
+});
+
 test("destructuring defaults retain nested SDK calls and their actual source offsets", () => {
   const source = [
     'import { createRequire as make } from "node:module";',
