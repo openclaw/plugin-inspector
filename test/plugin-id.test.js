@@ -27,6 +27,8 @@ for (const [id, fixtureId] of [
   ["com.example.sample-plugin", "com-example-sample-plugin"],
   ["SampleTool", "sampletool"],
   ["sample--tool", "sample--tool"],
+  ["@中文/天气", "sample"],
+  ["!!!", "sample"],
 ]) {
   test(`checks a plugin whose OpenClaw id is ${id}`, async (t) => {
     const root = await samplePlugin(t, id);
@@ -47,7 +49,7 @@ test("accepts an OpenClaw plugin id in plugin.id configuration", async (t) => {
   assert.match(execFileSync(process.execPath, [cli, "config"], { cwd: root, encoding: "utf8" }), /^Plugin: scope-configured$/m);
 });
 
-for (const id of ["", "@scope", "scope/sample", "@scope/", "@scope/..", "..", "a\\b", "!!!"]) {
+for (const id of ["", "@scope", "scope/sample", "@scope/", "@scope/..", "..", "a\\b"]) {
   test(`still rejects the plugin id ${JSON.stringify(id)}`, async (t) => {
     const root = await samplePlugin(t, id);
     const result = spawnSync(process.execPath, [cli, "check", "--no-openclaw"], { cwd: root, encoding: "utf8" });
@@ -55,6 +57,11 @@ for (const id of ["", "@scope", "scope/sample", "@scope/", "@scope/..", "..", "a
     assert.ok(result.stderr.includes(`invalid fixture id: ${id}`));
   });
 }
+
+test("uses the default fixture id when neither the plugin id nor the package has a name to convert", async (t) => {
+  const root = await samplePlugin(t, "天气", { name: "@scope/openclaw-" });
+  assert.match(execFileSync(process.execPath, [cli, "config"], { cwd: root, encoding: "utf8" }), /^Plugin: plugin$/m);
+});
 
 test("still requires path-safe ids for configured fixtures", async (t) => {
   const root = await createTempDir(t, "plugin-id-");

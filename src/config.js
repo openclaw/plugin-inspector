@@ -213,7 +213,7 @@ export function pluginFixtureId(pluginId) {
   if (typeof pluginId !== "string" || fixtureIdPattern.test(pluginId) || !openclawPluginIdPattern.test(pluginId.trim())) {
     return pluginId;
   }
-  return trimHyphenEdges(collapsePackageIdSeparators(pluginId)).toLowerCase() || pluginId;
+  return trimHyphenEdges(collapsePackageIdSeparators(pluginId)).toLowerCase() || null;
 }
 
 export function packageId(packageName) {
@@ -224,7 +224,7 @@ export function packageId(packageName) {
     .split("/")
     .pop()
     .replace(/^openclaw-/, "");
-  return trimHyphenEdges(collapsePackageIdSeparators(packageBase)).toLowerCase();
+  return trimHyphenEdges(collapsePackageIdSeparators(packageBase)).toLowerCase() || null;
 }
 
 function collapsePackageIdSeparators(value) {
