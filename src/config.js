@@ -7,6 +7,8 @@ const npmPackagePayloadDir = ".crabpot-package";
 export const defaultPluginRootConfigFiles = ["plugin-inspector.config.json", ".plugin-inspector.json"];
 export const packageJsonConfigKeys = ["pluginInspector", "plugin-inspector"];
 const pluginRootConfig = Symbol("pluginRootConfig");
+const fixtureIdPattern = /^[a-z0-9][a-z0-9-]*$/;
+const openclawPluginIdPattern = /^(?:@[^/\\]+\/|(?!@))(?!\.{1,2}$)[^/\\]+$/u;
 
 export function isPluginRootConfig(config) {
   return config[pluginRootConfig] === true;
@@ -82,7 +84,7 @@ export function validateInspectorConfig(config) {
   const ids = new Set();
   const paths = new Set();
   for (const fixture of config.fixtures ?? []) {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(fixture.id ?? "")) {
+    if (!fixtureIdPattern.test(fixture.id ?? "")) {
       errors.push(`invalid fixture id: ${fixture.id}`);
     }
     if (ids.has(fixture.id)) {
@@ -153,7 +155,7 @@ export async function normalizePluginRootConfig(config, options = {}) {
   const pluginManifest = await readJsonIfExists(path.join(rootDir, "openclaw.plugin.json"));
   const sourceRoot = plugin.sourceRoot ?? config.sourceRoot ?? ".";
   const fixture = {
-    id: plugin.id ?? pluginManifest?.id ?? packageId(packageJson?.name) ?? "plugin",
+    id: pluginFixtureId(plugin.id ?? pluginManifest?.id) ?? packageId(packageJson?.name) ?? "plugin",
     name: plugin.name ?? pluginManifest?.name ?? packageJson?.name ?? "Plugin",
     path: ".",
     repo: "local",
@@ -205,6 +207,13 @@ function packageJsonConfig(packageJson) {
     };
   }
   return { config: null, configPath: null };
+}
+
+export function pluginFixtureId(pluginId) {
+  if (typeof pluginId !== "string" || fixtureIdPattern.test(pluginId) || !openclawPluginIdPattern.test(pluginId.trim())) {
+    return pluginId;
+  }
+  return trimHyphenEdges(collapsePackageIdSeparators(pluginId)).toLowerCase() || pluginId;
 }
 
 export function packageId(packageName) {

@@ -10,6 +10,8 @@
 
 - Wait seven days before Dependabot proposes routine npm and GitHub Actions updates.
 
+- Check plugins whose OpenClaw id is scoped or contains dots, underscores or capitals, such as `@scope/name`, instead of stopping with `invalid fixture id`. Thanks @KrasimirKralev.
+
 ## 0.5.3 - 2026-12-23
 
 - Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation. (#189)
