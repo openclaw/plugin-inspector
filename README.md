@@ -149,6 +149,11 @@ Small plugin repos can keep configuration in `package.json`:
 }
 ```
 
+`plugin.id` defaults to the manifest `id`. Reports use a lowercase, hyphenated form
+of ids such as `@scope/name` or `my.plugin` (`scope-name`, `my-plugin`); the
+manifest entry in the JSON report keeps the original id. An id without ASCII letters
+or digits falls back to the package name, then to `plugin`.
+
 Use `plugin-inspector.config.json` for a standalone config file:
 
 ```json

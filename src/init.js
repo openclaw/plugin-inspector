@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { inferPluginSeams, packageId } from "./config.js";
+import { inferPluginSeams, packageId, pluginFixtureId } from "./config.js";
 import { readOptionalJsonFile as readJsonIfExists, writeJsonFileAtomic } from "./json-file.js";
 
 export const defaultInitConfigPath = "plugin-inspector.config.json";
@@ -79,7 +79,7 @@ export async function buildPluginInspectorConfig(options = {}) {
   const sourceRoot = inferSourceRoot(packageJson);
 
   const plugin = {
-    id: pluginManifest?.id ?? packageId(packageJson?.name) ?? "plugin",
+    id: pluginFixtureId(pluginManifest?.id) ?? packageId(packageJson?.name) ?? "plugin",
     priority: "high",
     seams: inferPluginSeams(pluginManifest, packageJson),
   };
