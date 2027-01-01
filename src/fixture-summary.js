@@ -180,7 +180,7 @@ export function summarizePackage(packagePath, packageJson, options = {}) {
   };
 }
 
-export function classifyPackageContracts({ fixture, inspection, fixtureReport }) {
+export function classifyPackageContracts({ fixture, inspection, fixtureReport, rootDir = process.cwd() }) {
   const warnings = [];
   const suggestions = [];
   const logs = [];
@@ -334,7 +334,7 @@ export function classifyPackageContracts({ fixture, inspection, fixtureReport })
   const missingEntrypoints = entrypoints.filter((entrypoint) => !entrypoint.exists);
   const buildEntrypoints = missingEntrypoints.filter((entrypoint) => entrypoint.requiresBuild);
   const plainMissingEntrypoints = missingEntrypoints.filter(
-    (entrypoint) => !entrypoint.requiresBuild && !hasUsablePackageRuntimeEntrypoint(entrypoint, packageSummary, entrypoints),
+    (entrypoint) => !entrypoint.requiresBuild && !hasUsablePackageRuntimeEntrypoint(entrypoint, packageSummary, entrypoints, rootDir),
   );
 
   if (buildEntrypoints.length > 0) {
@@ -415,7 +415,7 @@ export function classifyTargetOpenClawCoverage({ fixture, inspection, fixtureRep
   return { breakages, warnings, suggestions, logs, decisions };
 }
 
-export function classifyCompatibilityFixture({ fixture, inspection, fixtureReport, targetOpenClaw }) {
+export function classifyCompatibilityFixture({ fixture, inspection, fixtureReport, targetOpenClaw, rootDir }) {
   const breakages = [];
   const warnings = [];
   const suggestions = [];
@@ -433,7 +433,7 @@ export function classifyCompatibilityFixture({ fixture, inspection, fixtureRepor
   logs.push(...targetCoverage.logs);
   decisions.push(...targetCoverage.decisions);
 
-  const packageContracts = classifyPackageContracts({ fixture, inspection, fixtureReport });
+  const packageContracts = classifyPackageContracts({ fixture, inspection, fixtureReport, rootDir });
   warnings.push(...packageContracts.warnings);
   suggestions.push(...packageContracts.suggestions);
   logs.push(...packageContracts.logs);
@@ -1059,7 +1059,7 @@ function collectOpenClawEntrypoints(packageDir, openclaw, options) {
   });
 }
 
-function hasUsablePackageRuntimeEntrypoint(entrypoint, packageSummary, entrypoints) {
+function hasUsablePackageRuntimeEntrypoint(entrypoint, packageSummary, entrypoints, rootDir) {
   if (!isSourceEntrypoint(entrypoint.specifier)) {
     return false;
   }
@@ -1080,7 +1080,7 @@ function hasUsablePackageRuntimeEntrypoint(entrypoint, packageSummary, entrypoin
     return true;
   }
 
-  const packageDir = path.dirname(packageSummary.path);
+  const packageDir = path.resolve(rootDir, path.dirname(packageSummary.path));
   const resolvedRuntime = resolveJailedPluginPath(packageDir, runtimeBuildSpecifier);
   return Boolean(resolvedRuntime && existsSync(resolvedRuntime));
 }

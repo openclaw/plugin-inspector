@@ -83,6 +83,44 @@ test("batch retains reports when the corpus root itself is a plugin", async (t) 
   assert.equal(retained.fixtures[0].id, "root-plugin");
 });
 
+test("built entrypoints are looked up in the plugin, not in the current directory", async (t) => {
+  const rootDir = await createCorpus(t);
+  const elsewhere = await createCorpus(t);
+  for (const id of ["shipped", "missing"]) {
+    await createPlugin(rootDir, id, id);
+    await writeFile(path.join(rootDir, id, "package.json"), JSON.stringify({
+      name: id, version: "1.0.0", openclaw: { extensions: ["./src/entry.ts"], setupEntry: "./src/setup.ts" },
+    }));
+  }
+  await mkdir(path.join(rootDir, "shipped/dist"));
+  await mkdir(path.join(elsewhere, "dist"));
+  for (const dir of [path.join(rootDir, "shipped"), elsewhere]) {
+    await writeFile(path.join(dir, "dist/entry.js"), "export default {};");
+    await writeFile(path.join(dir, "dist/setup.js"), "export default {};");
+  }
+  const expected = {
+    shipped: [],
+    missing: [["extension:./src/entry.ts -> src/entry.ts", "setupEntry:./src/setup.ts -> src/setup.ts"]],
+  };
+  const missingEntrypoints = async (dir) => {
+    const report = JSON.parse(await readFile(path.join(dir, "plugin-inspector-report.json"), "utf8"));
+    return report.warnings.filter(({ code }) => code === "package-entrypoint-missing").map(({ evidence }) => evidence);
+  };
+  const out = path.join(elsewhere, "reports");
+  await execFileAsync(process.execPath, [
+    cliPath, "batch", rootDir, "--no-openclaw", "--keep-plugin-reports", "--out", out,
+  ], { cwd: elsewhere });
+  for (const [id, evidence] of Object.entries(expected)) {
+    const pluginRoot = path.join(rootDir, id);
+    const inspect = [cliPath, "inspect", "--no-openclaw", "--plugin-root", pluginRoot, "--out"];
+    await execFileAsync(process.execPath, [...inspect, path.join(out, `outside-${id}`)], { cwd: elsewhere });
+    await execFileAsync(process.execPath, [...inspect, path.join(out, `inside-${id}`)], { cwd: pluginRoot });
+    for (const dir of [`plugins/${id}`, `outside-${id}`, `inside-${id}`]) {
+      assert.deepEqual(await missingEntrypoints(path.join(out, dir)), evidence, dir);
+    }
+  }
+});
+
 test("batch forwards phase observers without changing concurrent reports or failures", { timeout: 15000 }, async (t) => {
   const rootDir = await createCorpus(t);
   for (const id of ["alpha", "beta"]) {
