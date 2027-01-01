@@ -100,7 +100,10 @@ test("built entrypoints are looked up in the plugin, not in the current director
   }
   const expected = {
     shipped: [],
-    missing: [["extension:./src/entry.ts -> src/entry.ts", "setupEntry:./src/setup.ts -> src/setup.ts"]],
+    missing: [[
+      `extension:./src/entry.ts -> ${path.join("src", "entry.ts")}`,
+      `setupEntry:./src/setup.ts -> ${path.join("src", "setup.ts")}`,
+    ]],
   };
   const missingEntrypoints = async (dir) => {
     const report = JSON.parse(await readFile(path.join(dir, "plugin-inspector-report.json"), "utf8"));
