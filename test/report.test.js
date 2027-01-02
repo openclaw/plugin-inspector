@@ -1,6 +1,6 @@
 import { createTempDir } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import {
@@ -1584,3 +1584,32 @@ test("markdown table helper supports padded empty-table reports", () => {
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+test("custom fixture reports keep the working directory as their path base", async (t) => {
+  const workDir = await realpath(await createTempDir(t, "plugin-inspector-custom-report-"));
+  const rootDir = path.join(workDir, "suite");
+  const checkoutPath = path.join(rootDir, "weather");
+  await mkdir(path.join(checkoutPath, "dist"), { recursive: true });
+  await writeFile(path.join(checkoutPath, "dist/entry.js"), "export default {};\n");
+  await writeFile(
+    path.join(checkoutPath, "package.json"),
+    JSON.stringify({ name: "weather", version: "1.0.0", openclaw: { extensions: ["./src/entry.ts"] } }),
+  );
+  const previousCwd = process.cwd();
+  let report;
+  process.chdir(workDir);
+  try {
+    report = await buildCompatibilityReport({
+      config: { rootDir, fixtures: [{ id: "weather", name: "Weather", path: "weather", priority: "high", seams: [] }] },
+      inspections: [{ id: "weather", status: "ok" }],
+      buildFixtureReport: ({ fixture, inspection }) =>
+        buildCompatibilityFixtureReport({ fixture, inspection, checkoutPath, sourceRoot: checkoutPath }),
+    });
+  } finally {
+    process.chdir(previousCwd);
+  }
+
+  assert.equal(report.fixtures[0].package.path, path.join("suite", "weather", "package.json"));
+  const findings = [...report.breakages, ...report.warnings, ...report.suggestions];
+  assert.equal(findings.some((finding) => finding.code === "package-entrypoint-missing"), false);
+});

@@ -10,6 +10,8 @@
 
 - Wait seven days before Dependabot proposes routine npm and GitHub Actions updates.
 
+- Look for a plugin's built entrypoint in the plugin itself when `batch` or `--plugin-root` runs from another directory, instead of warning that it is missing. Thanks @KrasimirKralev.
+
 ## 0.5.3 - 2026-12-23
 
 - Warn plugin authors about missing, excluded, invalid, or oversized `assets/icon.png` without blocking validation. (#189)
