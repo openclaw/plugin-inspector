@@ -1,6 +1,6 @@
 import { createTempDir } from "./helpers/temp-dir.js";
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import {
@@ -1586,7 +1586,7 @@ function escapeRegExp(value) {
 }
 
 test("custom fixture reports keep the working directory as their path base", async (t) => {
-  const workDir = await createTempDir(t, "plugin-inspector-custom-report-");
+  const workDir = await realpath(await createTempDir(t, "plugin-inspector-custom-report-"));
   const rootDir = path.join(workDir, "suite");
   const checkoutPath = path.join(rootDir, "weather");
   await mkdir(path.join(checkoutPath, "dist"), { recursive: true });
@@ -1596,15 +1596,18 @@ test("custom fixture reports keep the working directory as their path base", asy
     JSON.stringify({ name: "weather", version: "1.0.0", openclaw: { extensions: ["./src/entry.ts"] } }),
   );
   const previousCwd = process.cwd();
+  let report;
   process.chdir(workDir);
-  t.after(() => process.chdir(previousCwd));
-
-  const report = await buildCompatibilityReport({
-    config: { rootDir, fixtures: [{ id: "weather", name: "Weather", path: "weather", priority: "high", seams: [] }] },
-    inspections: [{ id: "weather", status: "ok" }],
-    buildFixtureReport: ({ fixture, inspection }) =>
-      buildCompatibilityFixtureReport({ fixture, inspection, checkoutPath, sourceRoot: checkoutPath }),
-  });
+  try {
+    report = await buildCompatibilityReport({
+      config: { rootDir, fixtures: [{ id: "weather", name: "Weather", path: "weather", priority: "high", seams: [] }] },
+      inspections: [{ id: "weather", status: "ok" }],
+      buildFixtureReport: ({ fixture, inspection }) =>
+        buildCompatibilityFixtureReport({ fixture, inspection, checkoutPath, sourceRoot: checkoutPath }),
+    });
+  } finally {
+    process.chdir(previousCwd);
+  }
 
   assert.equal(report.fixtures[0].package.path, path.join("suite", "weather", "package.json"));
   const findings = [...report.breakages, ...report.warnings, ...report.suggestions];
