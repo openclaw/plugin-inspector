@@ -101,7 +101,7 @@ export async function buildCompatibilityReport(options = {}) {
       inspection,
       fixtureReport,
       targetOpenClaw,
-      rootDir: options.config?.rootDir,
+      rootDir: options.fixtureRootDir,
     });
     breakages.push(...fixtureClassification.breakages);
     warnings.push(...fixtureClassification.warnings);

@@ -61,6 +61,7 @@ export async function inspectCompatibilityFixtureSet(config, options = {}) {
     generatedAt: options.generatedAt,
     executionResults: options.executionResults,
     targetOpenClaw,
+    fixtureRootDir: config.rootDir,
     buildFixtureReport: ({ fixture, inspection }) =>
       buildCompatibilityFixtureReport({
         fixture,
